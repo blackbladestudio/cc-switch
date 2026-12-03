@@ -8,9 +8,15 @@ on:
         required: true
         default: v4.0.36
         type: string
+      binary_run_id:
+        description: Optional prior run with binaries for the same release tag
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: macos-release-${{ inputs.release_tag }}
@@ -53,6 +59,7 @@ jobs:
   macos-binary:
     name: Build macOS binary (${{ matrix.target }})
     needs: preflight
+    if: inputs.binary_run_id == ''
     runs-on: macos-15
     strategy:
       fail-fast: false
@@ -106,11 +113,15 @@ jobs:
 
   publish-macos:
     name: Bundle and publish macOS
-    needs: macos-binary
+    needs: [preflight, macos-binary]
+    if: >-
+      always() && needs.preflight.result == 'success' &&
+      (needs.macos-binary.result == 'success' || needs.macos-binary.result == 'skipped')
     runs-on: macos-15
     environment: release
     permissions:
       contents: write
+      actions: read
     steps:
       - name: Checkout release source
         uses: actions/checkout@v6
@@ -153,6 +164,8 @@ jobs:
         with:
           pattern: macos-binary-*
           path: macos-binaries
+          run-id: ${{ inputs.binary_run_id || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Merge universal binary
         run: |
@@ -163,7 +176,7 @@ jobs:
             macos-binaries/macos-binary-aarch64-apple-darwin/cc-switch \
             macos-binaries/macos-binary-x86_64-apple-darwin/cc-switch
           chmod +x "$out/cc-switch"
-          lipo -verify_arch arm64 x86_64 "$out/cc-switch"
+          lipo "$out/cc-switch" -verify_arch arm64 x86_64
 
       # This fork has no Apple Developer certificate or notarization credentials.
       # Ad-hoc signing seals the bundle; Tauri separately signs updater artifacts.
@@ -180,7 +193,7 @@ jobs:
           root=src-tauri/target/universal-apple-darwin/release/bundle
           app="$root/macos/CC Switch.app"
           codesign --verify --deep --strict --verbose=2 "$app"
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/cc-switch"
+          lipo "$app/Contents/MacOS/cc-switch" -verify_arch arm64 x86_64
           archive=$(find "$root/macos" -maxdepth 1 -name '*.app.tar.gz' -type f -print -quit)
           dmg=$(find "$root/dmg" -maxdepth 1 -name '*.dmg' -type f -print -quit)
           test -n "$archive" && test -s "$archive.sig" && test -n "$dmg"
