@@ -1,0 +1,243 @@
+name: Release macOS for existing version
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to supplement with macOS assets
+        required: true
+        default: v4.0.36
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-release-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Validate published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "$TAG" --json isDraft,isPrerelease --jq \
+            'if .isDraft or .isPrerelease then error("A stable release is required") else . end'
+
+      - name: Checkout release source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_tag }}
+
+      - name: Check source version
+        env:
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const expected = process.env.TAG.slice(1);
+          for (const path of ["package.json", "src-tauri/tauri.conf.json"]) {
+            if (JSON.parse(fs.readFileSync(path, "utf8")).version !== expected) {
+              throw new Error(`${path} does not match ${process.env.TAG}`);
+            }
+          }
+          NODE
+
+  macos-binary:
+    name: Build macOS binary (${{ matrix.target }})
+    needs: preflight
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_tag }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+
+      - name: Read pinned Rust toolchain
+        id: rust-toolchain
+        run: |
+          channel=$(sed -nE 's/^channel *= *"([^"]+)".*/\1/p' rust-toolchain.toml)
+          test -n "$channel"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.rust-toolchain.outputs.channel }}
+          targets: ${{ matrix.target }}
+
+      - name: Setup pnpm
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+        run: |
+          corepack enable
+          corepack install
+
+      - name: Install frontend deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Build release binary
+        timeout-minutes: 60
+        run: pnpm tauri build --target ${{ matrix.target }} --no-bundle
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-binary-${{ matrix.target }}
+          path: src-tauri/target/${{ matrix.target }}/release/cc-switch
+          if-no-files-found: error
+          retention-days: 3
+
+  publish-macos:
+    name: Bundle and publish macOS
+    needs: macos-binary
+    runs-on: macos-15
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.release_tag }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+
+      - name: Read pinned Rust toolchain
+        id: rust-toolchain
+        run: |
+          channel=$(sed -nE 's/^channel *= *"([^"]+)".*/\1/p' rust-toolchain.toml)
+          test -n "$channel"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.rust-toolchain.outputs.channel }}
+
+      - name: Setup pnpm
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+        run: |
+          corepack enable
+          corepack install
+          pnpm install --frozen-lockfile
+
+      - name: Prepare Tauri signing key
+        uses: ./.github/actions/prepare-tauri-signing-key
+        with:
+          private-key: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          password: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Download macOS binaries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: macos-binary-*
+          path: macos-binaries
+
+      - name: Merge universal binary
+        run: |
+          set -euo pipefail
+          out=src-tauri/target/universal-apple-darwin/release
+          mkdir -p "$out"
+          lipo -create -output "$out/cc-switch" \
+            macos-binaries/macos-binary-aarch64-apple-darwin/cc-switch \
+            macos-binaries/macos-binary-x86_64-apple-darwin/cc-switch
+          chmod +x "$out/cc-switch"
+          lipo -verify_arch arm64 x86_64 "$out/cc-switch"
+
+      # This fork has no Apple Developer certificate or notarization credentials.
+      # Ad-hoc signing seals the bundle; Tauri separately signs updater artifacts.
+      - name: Bundle with ad-hoc code signature
+        env:
+          APPLE_SIGNING_IDENTITY: "-"
+        run: pnpm tauri bundle --target universal-apple-darwin --bundles app,dmg
+
+      - name: Verify and prepare macOS assets
+        env:
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          root=src-tauri/target/universal-apple-darwin/release/bundle
+          app="$root/macos/CC Switch.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/cc-switch"
+          archive=$(find "$root/macos" -maxdepth 1 -name '*.app.tar.gz' -type f -print -quit)
+          dmg=$(find "$root/dmg" -maxdepth 1 -name '*.dmg' -type f -print -quit)
+          test -n "$archive" && test -s "$archive.sig" && test -n "$dmg"
+          mkdir -p release-assets
+          cp "$archive" "release-assets/CC-Switch-${TAG}-macOS.app.tar.gz"
+          cp "$archive.sig" "release-assets/CC-Switch-${TAG}-macOS.app.tar.gz.sig"
+          cp "$dmg" "release-assets/CC-Switch-${TAG}-macOS.dmg"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "release-assets/CC-Switch-${TAG}-macOS.zip"
+          ls -lh release-assets
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-assets-macOS
+          path: release-assets/*
+          if-no-files-found: error
+
+      - name: Publish assets and extend updater manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p existing-release
+          gh release download "$TAG" --pattern latest.json --dir existing-release
+          gh release view "$TAG" --json body --jq .body > existing-release/notes.md
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const tag = process.env.TAG;
+          const manifest = JSON.parse(fs.readFileSync("existing-release/latest.json", "utf8"));
+          if (manifest.version !== tag.slice(1) || !manifest.platforms?.["windows-x86_64"]?.signature) {
+            throw new Error("Existing updater version or Windows signature is invalid");
+          }
+          const filename = `CC-Switch-${tag}-macOS.app.tar.gz`;
+          const signature = fs.readFileSync(`release-assets/${filename}.sig`, "utf8").trim();
+          if (!signature) throw new Error("Missing macOS updater signature");
+          const entry = {
+            signature,
+            url: `https://github.com/${process.env.GH_REPO}/releases/download/${tag}/${filename}`,
+          };
+          manifest.platforms["darwin-aarch64"] = entry;
+          manifest.platforms["darwin-x86_64"] = entry;
+          fs.writeFileSync("release-assets/latest.json", JSON.stringify(manifest, null, 2) + "\n");
+          const notesPath = "existing-release/notes.md";
+          let notes = fs.readFileSync(notesPath, "utf8");
+          if (!notes.includes("### macOS 通用版")) {
+            notes += "\n\n### macOS 通用版\n\n" +
+              "- 支持 Apple Silicon 和 Intel，最低 macOS 12。\n" +
+              `- 安装包：\`CC-Switch-${tag}-macOS.dmg\`；压缩包：\`CC-Switch-${tag}-macOS.zip\`。\n` +
+              "- 本版采用 ad-hoc 代码签名，未经过 Apple 公证。首次打开若被拦截，请在系统设置的“隐私与安全性”中允许打开。\n" +
+              "- `.app.tar.gz` 和 `.sig` 用于自动更新，无需手动下载。\n";
+          }
+          fs.writeFileSync(notesPath, notes);
+          NODE
+          # Publish the installer/update archive before advertising it to clients.
+          gh release upload "$TAG" release-assets/*.dmg release-assets/*.zip \
+            release-assets/*.tar.gz release-assets/*.sig --clobber
+          gh release upload "$TAG" release-assets/latest.json --clobber
+          gh release edit "$TAG" --notes-file existing-release/notes.md
