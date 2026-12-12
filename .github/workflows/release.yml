@@ -499,9 +499,14 @@ jobs:
           body: |
             ## CC Switch ${{ github.ref_name }} · BlackBlade 定制版
 
-            同步上游主分支至 6da70837（含 v4.0.35 及后续修复），并保留团队供应商同步、工作室账号登录、内置人民币定价和模型接口覆盖。
+            同步上游 v4.0.52（74136b06f），保留工作室登录、团队供应商同步、人民币计费和按模型设置接口的功能。
 
-            - **Windows (x86_64)**: 安装包和绿色版见下方附件。
+            - Codex 本机目录缺少 GPT-6.3 Astra 时，使用随包提供的官方模型定义。模型能否调用取决于供应商和账号权限。
+            - 原生 Responses 模型行新增 Bedrock 开关，支持短模型名和带区域前缀的模型 ID。
+            - Claude 桌面版可同时设置按模型转发和自定义请求头。
+            - 修复便携版下载链接，更新继续使用 BlackBlade 仓库。
+
+            **Windows x64** 可下载 MSI 安装包或 Portable ZIP。
           files: release-assets/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
