@@ -2,7 +2,7 @@
   "$schema": "./team-provider-registry.schema.json",
   "version": 1,
   "teamId": "blackblade",
-  "updatedAt": "2026-11-02T11:05:34Z",
+  "updatedAt": "2026-12-12T08:00:00Z",
   "providers": [
     {
       "id": "blackblade",
@@ -70,30 +70,9 @@
           "reasoningEffort": "high",
           "modelCatalog": {
             "models": [
-              {
-                "model": "gpt-6.2-sol",
-                "displayName": "gpt-6.2-sol",
-                "contextWindow": 272000,
-                "reasoningLevels": [
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
-              },
-              {
-                "model": "gpt-6.2-astra",
-                "displayName": "gpt-6.2-astra",
-                "contextWindow": 272000,
-                "reasoningLevels": [
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
-              }
+              { "model": "gpt-6.2-sol", "bedrock": true },
+              { "model": "gpt-6.3-astra", "bedrock": true },
+              { "model": "gpt-6.2-astra", "bedrock": true }
             ]
           }
         }

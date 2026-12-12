@@ -4,6 +4,7 @@ use serde_json::json;
 use serial_test::serial;
 
 mod reasoning_overrides;
+mod studio_catalog;
 
 #[test]
 fn official_proxy_route_is_recognized_by_its_address() {
@@ -667,6 +668,7 @@ fn proxy_chat_catalog_entries_carry_reasoning_summaries_flag() {
         default_reasoning_level: None,
         fast: None,
         lite: None,
+        bedrock: false,
         tool_mode: None,
     }];
     let catalog = codex_model_catalog_from_specs(
@@ -1278,6 +1280,7 @@ fn catalog_infers_image_input_independently_of_tool_profile() {
             default_reasoning_level: None,
             fast: None,
             lite: None,
+            bedrock: false,
             tool_mode: None,
         },
         CodexCatalogModelSpec {
@@ -1291,6 +1294,7 @@ fn catalog_infers_image_input_independently_of_tool_profile() {
             default_reasoning_level: None,
             fast: None,
             lite: None,
+            bedrock: false,
             tool_mode: None,
         },
         CodexCatalogModelSpec {
@@ -1304,6 +1308,7 @@ fn catalog_infers_image_input_independently_of_tool_profile() {
             default_reasoning_level: None,
             fast: None,
             lite: None,
+            bedrock: false,
             tool_mode: None,
         },
         CodexCatalogModelSpec {
@@ -1317,6 +1322,7 @@ fn catalog_infers_image_input_independently_of_tool_profile() {
             default_reasoning_level: None,
             fast: None,
             lite: None,
+            bedrock: false,
             tool_mode: None,
         },
         CodexCatalogModelSpec {
@@ -1330,6 +1336,7 @@ fn catalog_infers_image_input_independently_of_tool_profile() {
             default_reasoning_level: None,
             fast: None,
             lite: None,
+            bedrock: false,
             tool_mode: None,
         },
         CodexCatalogModelSpec {
@@ -1343,6 +1350,7 @@ fn catalog_infers_image_input_independently_of_tool_profile() {
             default_reasoning_level: None,
             fast: None,
             lite: None,
+            bedrock: false,
             tool_mode: None,
         },
     ];
@@ -1696,6 +1704,7 @@ fn proxy_catalog_profiles_keep_apply_patch_and_disable_original_image_detail() {
         default_reasoning_level: None,
         fast: None,
         lite: None,
+        bedrock: false,
         tool_mode: None,
     }];
     let mut proxy_template = template.clone();
@@ -3169,11 +3178,11 @@ fn renamed_mirror_is_told_apart_from_an_old_clone_by_description() {
     let mut official = official.clone();
     official["description"] = json!("Official description");
     mirror["display_name"] = json!("My GPT");
-    assert!(is_codex_official_mirror(&mirror, "gpt-5.5", &official));
+    assert!(is_codex_official_mirror(&mirror, &official));
     // 旧版克隆模板时 description 跟着显示名走。
     let mut clone = mirror.clone();
     clone["description"] = json!("My GPT");
-    assert!(!is_codex_official_mirror(&clone, "gpt-5.5", &official));
+    assert!(!is_codex_official_mirror(&clone, &official));
 }
 
 #[test]

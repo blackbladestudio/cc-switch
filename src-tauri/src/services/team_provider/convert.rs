@@ -296,9 +296,37 @@ mod tests {
         let catalog = provider.settings_config["modelCatalog"]["models"]
             .as_array()
             .unwrap();
-        assert_eq!(catalog.len(), 2);
-        assert_eq!(catalog[0]["model"], "gpt-6.2-sol");
-        assert_eq!(catalog[1]["model"], "gpt-6.2-astra");
+        assert_eq!(catalog.len(), 3);
+        for (row, id) in catalog
+            .iter()
+            .zip(["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6.2-astra"])
+        {
+            assert_eq!(row, &serde_json::json!({"model": id, "bedrock": true}));
+        }
+        let generated = crate::codex_config::plan_codex_model_catalog(
+            &provider.settings_config,
+            provider.settings_config["config"].as_str().unwrap(),
+            crate::codex_config::CodexCatalogToolProfile::NativeResponses,
+        )
+        .unwrap()
+        .catalog
+        .unwrap();
+        let astra = &generated["models"][1];
+        assert_eq!(astra["slug"], "gpt-6.3-astra");
+        assert_eq!(astra["max_context_window"], 872000);
+        assert_eq!(astra["tool_mode"], "code_mode_only");
+        assert_eq!(
+            astra["input_modalities"],
+            serde_json::json!(["text", "image"])
+        );
+        assert_eq!(astra["supported_reasoning_levels"][5]["effort"], "ultra");
+        assert_eq!(
+            astra["supported_reasoning_levels"]
+                .as_array()
+                .unwrap()
+                .len(),
+            6
+        );
         assert_eq!(
             config["model_providers"]["custom"]["base_url"].as_str(),
             Some("http://apiconsole.blackblade.com/v1")

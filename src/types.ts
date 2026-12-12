@@ -346,6 +346,8 @@ export type CodexToolMode = "direct" | "code_mode_only";
 
 export interface CodexCatalogModel {
   model: string;
+  // Short GPT ids served through a Bedrock gateway keep their wire name.
+  bedrock?: boolean;
   displayName?: string;
   contextWindow?: string | number;
   fast?: boolean;

@@ -266,12 +266,19 @@ interface CodexFormFieldsProps {
 
 type CodexCatalogRow = CodexCatalogModel & { rowId: string };
 
+const BEDROCK_GPT_ID = /^(?:(?:us|global)\.)?openai\.gpt-[^/]+$/;
+const usesBedrock = (row: CodexCatalogModel) =>
+  row.bedrock === true || BEDROCK_GPT_ID.test(row.model.trim());
+
+const GPT63_LEVELS = [...CODEX_REASONING_LEVELS, "persistent"];
+
 function createCatalogRow(seed?: Partial<CodexCatalogModel>): CodexCatalogRow {
   return {
     rowId: crypto.randomUUID(),
     model: seed?.model ?? "",
     displayName: seed?.displayName ?? "",
     contextWindow: seed?.contextWindow ?? "",
+    ...(seed?.bedrock ? { bedrock: true } : {}),
     ...(typeof seed?.fast === "boolean" ? { fast: seed.fast } : {}),
     ...(typeof seed?.lite === "boolean" ? { lite: seed.lite } : {}),
     ...(seed?.toolMode ? { toolMode: seed.toolMode } : {}),
@@ -302,6 +309,7 @@ function withCatalogRowModel<T extends CodexCatalogModel>(
 ): T {
   if (model.trim() === row.model.trim()) return { ...row, model };
   const { inputModalities: _previousModel, ...rest } = row;
+  if (!model.trim().startsWith("gpt-")) delete rest.bedrock;
   return { ...rest, model } as T;
 }
 
@@ -408,6 +416,7 @@ function catalogRowsMatchModels(
       (row.displayName ?? "") === (incoming.displayName ?? "") &&
       String(row.contextWindow ?? "") ===
         String(incoming.contextWindow ?? "") &&
+      row.bedrock === incoming.bedrock &&
       (row.fast ?? null) === (incoming.fast ?? null) &&
       (row.lite ?? null) === (incoming.lite ?? null) &&
       (row.toolMode ?? null) === (incoming.toolMode ?? null) &&
@@ -919,6 +928,14 @@ export function CodexFormFields({
           const rows = catalogRowsRef.current;
           const current = rows.find((row) => row.rowId === rowId);
           if (current?.model.trim() !== modelId) return false;
+          // 这些模型由后端镜像官方目录。第三方元数据的默认窗口会同时锁死最大窗口。
+          if (
+            !isCopilotPreset &&
+            effectiveApiFormat === "openai_responses" &&
+            (usesBedrock(current) ||
+              /^gpt-6(?:\.\d+)?-(?:sol|astra|luna|terra)$/.test(modelId))
+          )
+            return false;
           const filled = fillCodexCatalogModel(
             current,
             metadata,
@@ -932,7 +949,13 @@ export function CodexFormFields({
         },
         { silent },
       ),
-    [catalogRowsRef, commitCatalogRows, fillModelMetadata],
+    [
+      catalogRowsRef,
+      commitCatalogRows,
+      fillModelMetadata,
+      isCopilotPreset,
+      effectiveApiFormat,
+    ],
   );
 
   // 第一行就是 `model`（加载时已挪到最前面）：它不在列表里时没有这样的行；没填时保存会用
@@ -1729,6 +1752,14 @@ export function CodexFormFields({
                     })}
                   />
                   <ReasoningLevelsPicker
+                    options={
+                      !usesBedrock(row) &&
+                      row.model.trim() === "gpt-6.3-astra" &&
+                      effectiveApiFormat === "openai_responses" &&
+                      !isCopilotPreset
+                        ? GPT63_LEVELS
+                        : CODEX_REASONING_LEVELS
+                    }
                     levels={row.reasoningLevels}
                     defaultLevel={row.defaultReasoningLevel}
                     onLevelsChange={(levels) =>
@@ -1759,9 +1790,26 @@ export function CodexFormFields({
                   {!isCopilotPreset &&
                     effectiveApiFormat === "openai_responses" && (
                       <div className="col-span-full flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-fg-2">
-                        {CATALOG_TIERS.map((tier) =>
-                          renderCatalogTierSelect(row, index, tier),
+                        {(row.model.trim().startsWith("gpt-") ||
+                          BEDROCK_GPT_ID.test(row.model.trim())) && (
+                          <label className="flex items-center gap-1.5">
+                            Bedrock
+                            <Switch
+                              aria-label="Bedrock"
+                              checked={usesBedrock(row)}
+                              disabled={BEDROCK_GPT_ID.test(row.model.trim())}
+                              onCheckedChange={(checked) =>
+                                handleUpdateCatalogRow(index, {
+                                  bedrock: checked || undefined,
+                                })
+                              }
+                            />
+                          </label>
                         )}
+                        {!usesBedrock(row) &&
+                          CATALOG_TIERS.map((tier) =>
+                            renderCatalogTierSelect(row, index, tier),
+                          )}
                         {renderCatalogToolModeSelect(row, index)}
                       </div>
                     )}

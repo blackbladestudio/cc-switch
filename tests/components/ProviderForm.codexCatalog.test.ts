@@ -6,6 +6,13 @@ import {
 } from "@/components/providers/forms/hooks/useCodexConfigState";
 
 describe("ProviderForm Codex catalog helpers", () => {
+  it("round trips Bedrock metadata without pinning window or efforts", () => {
+    const row = { model: "gpt-6.3-astra", bedrock: true };
+    expect(
+      normalizeCodexCatalogModelsForSave([mapCodexCatalogModelForForm(row)]),
+    ).toEqual([row]);
+  });
+
   it("normalizes catalog rows and removes empty or duplicate models", () => {
     expect(
       normalizeCodexCatalogModelsForSave([

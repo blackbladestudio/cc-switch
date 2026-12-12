@@ -259,6 +259,7 @@ export const normalizeCodexCatalogModelsForSave = (
       model,
       ...(displayName ? { displayName } : {}),
       ...(contextWindow && contextWindow > 0 ? { contextWindow } : {}),
+      ...(item.bedrock ? { bedrock: true } : {}),
       ...(typeof item.fast === "boolean" ? { fast: item.fast } : {}),
       ...(typeof item.lite === "boolean" ? { lite: item.lite } : {}),
       ...(item.toolMode ? { toolMode: item.toolMode } : {}),

@@ -10,6 +10,8 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 *.txt text eol=lf
+scripts/codex-catalog.mjs text eol=lf
+src-tauri/src/resources/openai-codex/* text eol=lf
 
 # TypeScript/JavaScript files
 *.ts text eol=lf

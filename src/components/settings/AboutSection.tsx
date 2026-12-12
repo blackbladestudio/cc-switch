@@ -27,6 +27,9 @@ import ccswitchLogo from "@/assets/icons/logo.svg";
 import { extractErrorMessage } from "@/utils/errorUtils";
 import { Switch } from "@/components/ui/switch";
 import { SettingsRow } from "./SettingsLayout";
+import codexLicense from "../../../src-tauri/src/resources/openai-codex/LICENSE?raw";
+import codexNotice from "../../../src-tauri/src/resources/openai-codex/NOTICE?raw";
+import codexSource from "../../../src-tauri/src/resources/openai-codex/source.json";
 
 interface AboutSectionProps {
   isPortable: boolean;
@@ -436,6 +439,18 @@ export function AboutSection({
           </div>
         </div>
       )}
+
+      <details className="px-5 py-3 text-xs text-fg-2">
+        <summary className="cursor-pointer">
+          OpenAI Codex · models.json · {codexSource.commit.slice(0, 8)} · Apache
+          2.0
+        </summary>
+        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">
+          {codexNotice}
+          {"\n"}
+          {codexLicense}
+        </pre>
+      </details>
 
       <WhatsNewDialog
         open={whatsNewOpen}

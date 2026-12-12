@@ -93,6 +93,44 @@ describe("per-model capabilities", () => {
       expect(screen.queryByRole("combobox", { name: "Lite" })).toBeNull();
     },
   );
+  it("keeps a short Bedrock id and suppresses incompatible tiers", async () => {
+    const onCatalogModelsChange = vi.fn();
+    const model = "gpt-6.3-astra";
+    render(
+      <Harness
+        {...makeProps({
+          codexModel: model,
+          catalogModels: [{ model, bedrock: true }],
+          onCatalogModelsChange,
+        })}
+      />,
+    );
+    const toggle = screen.getByRole("switch", { name: "Bedrock" });
+    expect(toggle).toBeChecked();
+    expect(screen.queryByRole("combobox", { name: "Lite" })).toBeNull();
+    fireEvent.click(toggle);
+    expect(
+      await screen.findByRole("combobox", { name: "Lite" }),
+    ).toBeInTheDocument();
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(onCatalogModelsChange).toHaveBeenLastCalledWith([
+        expect.objectContaining({ model, bedrock: true }),
+      ]),
+    );
+  });
+
+  it("recognizes a routed Bedrock id automatically", () => {
+    const model = "us.openai.gpt-6.3-astra";
+    render(
+      <Harness
+        {...makeProps({ codexModel: model, catalogModels: [{ model }] })}
+      />,
+    );
+    expect(screen.getByRole("switch", { name: "Bedrock" })).toBeDisabled();
+    expect(screen.queryByRole("combobox", { name: "Fast" })).toBeNull();
+  });
+
   it("shows stored Fast and Lite and updates the selected row", async () => {
     const user = userEvent.setup();
     const onCatalogModelsChange = vi.fn();

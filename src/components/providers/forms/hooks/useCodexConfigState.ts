@@ -89,6 +89,7 @@ export const mapCodexCatalogModelForForm = (item: any): CodexCatalogModel => {
             typeof item?.context_window === "number"
           ? item.context_window
           : "",
+    ...(item?.bedrock === true ? { bedrock: true } : {}),
     ...(typeof item?.fast === "boolean" ? { fast: item.fast } : {}),
     ...(typeof item?.lite === "boolean" ? { lite: item.lite } : {}),
     ...(toolMode === "direct" || toolMode === "code_mode_only"

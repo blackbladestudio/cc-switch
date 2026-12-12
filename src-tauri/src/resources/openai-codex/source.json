@@ -1,0 +1,10 @@
+{
+  "commit": "cc02805fc5bdf6690c3aae14678d5785c55909f8",
+  "sha256": {
+    "codex-rs/models-manager/models.json": "46a084eb29fd60c0c70794695f30cf0a427f02622e5c5888001bd010de64d8cb",
+    "LICENSE": "d17f227e4df5da1600391338865ce0f3055211760a36688f816941d58232d8dc",
+    "NOTICE": "9d71575ecfd9a843fc1677b0efb08053c6ba9fd686a0de1a6f5382fd3c220915",
+    "codex-rs/model-provider/src/amazon_bedrock/catalog.rs": "331c0bf648b620fdfbd4100b309f4ece04d1f1299c598f4a674d5df2d7213c21",
+    "codex-rs/model-provider/src/capabilities.rs": "dad58b04c0fc778934f7ae80dacc10472d7093d5f0d6dac4afbdac9c68997817"
+  }
+}

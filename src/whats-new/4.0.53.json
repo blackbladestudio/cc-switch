@@ -3,6 +3,13 @@
   "studioRelease": true,
   "items": [
     {
+      "type": "new",
+      "zh": "Codex 新增 GPT-6.3 Astra 目录和 Bedrock 适配",
+      "zh-TW": "Codex 新增 GPT-6.3 Astra 目錄與 Bedrock 適配",
+      "en": "Bundled Codex model catalog with GPT-6.3 Astra and Bedrock support",
+      "ja": "Codex 公式モデル一覧を同梱し GPT-6.3 Astra と Bedrock に対応"
+    },
+    {
       "type": "improve",
       "zh": "同步上游 4.0.52，保留工作室登录、团队供应商同步和人民币计费",
       "zh-TW": "同步上游 4.0.52，保留工作室登入、團隊供應商同步和人民幣計費",

@@ -1,5 +1,8 @@
+mod openai_catalog;
+
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::config::{
     atomic_write, delete_file, get_home_dir, path_is_within, read_json_file,
@@ -1294,6 +1297,7 @@ const CODEX_REASONING_LEVEL_DESCRIPTIONS: &[(&str, &str)] = &[
     ("xhigh", "Extra high reasoning depth for complex problems"),
     ("max", "Maximum reasoning depth for the hardest problems"),
     ("ultra", "Ultra reasoning depth"),
+    ("persistent", "Persistent reasoning"),
 ];
 
 fn codex_reasoning_level_description(effort: &str) -> Option<&'static str> {
@@ -1316,9 +1320,10 @@ fn codex_canonical_efforts(levels: &[String]) -> Vec<&str> {
 }
 
 /// Build a `supported_reasoning_levels` array from user-declared effort values.
-fn codex_supported_reasoning_levels(levels: &[String]) -> Value {
-    let entries: Vec<Value> = codex_canonical_efforts(levels)
-        .into_iter()
+fn codex_supported_reasoning_levels(levels: &[&str]) -> Value {
+    let entries: Vec<Value> = levels
+        .iter()
+        .copied()
         .map(|effort| {
             let description = codex_reasoning_level_description(effort)
                 .expect("canonical effort always has a description");
@@ -1341,11 +1346,20 @@ fn apply_codex_reasoning_level_override(
     let Some(levels) = spec.reasoning_levels.as_deref() else {
         return false;
     };
-    let canonical = codex_canonical_efforts(levels);
+    let mut canonical = codex_canonical_efforts(levels);
+    // Persistent is valid only when the underlying catalog explicitly advertises it.
+    if spec.uses_bedrock()
+        || !entry_obj
+            .get("supported_reasoning_levels")
+            .and_then(Value::as_array)
+            .is_some_and(|rows| rows.iter().any(|row| row["effort"] == "persistent"))
+    {
+        canonical.retain(|effort| *effort != "persistent");
+    }
     if canonical.is_empty() {
         return false;
     }
-    let supported = codex_supported_reasoning_levels(levels);
+    let supported = codex_supported_reasoning_levels(&canonical);
     entry_obj.insert("supported_reasoning_levels".to_string(), supported);
 
     // Default: explicit user value wins; otherwise keep the base default when
@@ -1500,6 +1514,8 @@ fn codex_catalog_model_entry(
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct CodexCatalogModelSpec {
+    /// A gateway can use the bare GPT id while still targeting Bedrock.
+    bedrock: bool,
     model: String,
     /// Explicit user value only. Entries fall back to the model id — except
     /// official vendor catalog entries, which keep the vendor's display name.
@@ -1537,6 +1553,12 @@ struct CodexCatalogModelSpec {
     /// Per-row override for `tool_mode`, one of [`CODEX_CATALOG_TOOL_MODES`].
     /// Only written for `NativeResponses`, see [`apply_codex_per_model_tiers`].
     tool_mode: Option<String>,
+}
+
+impl CodexCatalogModelSpec {
+    fn uses_bedrock(&self) -> bool {
+        self.bedrock || openai_catalog::bedrock_slug(&self.model).is_some()
+    }
 }
 
 /// 逐行能选的工具模式。Codex 还认 `code_mode`（直接调用和 Code Mode 都给），工具一个不少，
@@ -1630,6 +1652,10 @@ fn codex_catalog_model_specs(settings: &Value) -> Vec<CodexCatalogModelSpec> {
             .map(str::to_string);
 
         specs.push(CodexCatalogModelSpec {
+            bedrock: model_config
+                .get("bedrock")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             model: model.to_string(),
             display_name,
             context_window,
@@ -2723,7 +2749,7 @@ fn apply_codex_per_model_tiers(
     let official = if native && specs.iter().any(|spec| spec.fast == Some(true)) {
         codex_openai_official_models()
     } else {
-        Vec::new()
+        Arc::default()
     };
     for (entry, spec) in entries.iter_mut().zip(specs) {
         let Some(obj) = entry.as_object_mut() else {
@@ -2738,7 +2764,17 @@ fn apply_codex_per_model_tiers(
         if let Some(mode) = &spec.tool_mode {
             obj.insert("cc_switch_tool_mode".into(), json!(mode));
         }
+        if spec.bedrock {
+            obj.insert("cc_switch_bedrock".into(), json!(true));
+        }
         if !native {
+            continue;
+        }
+        if let Some(mode) = &spec.tool_mode {
+            obj.insert("tool_mode".into(), json!(mode));
+        }
+        if spec.uses_bedrock() {
+            openai_catalog::apply_bedrock(entry);
             continue;
         }
         if let Some(fast) = spec.fast {
@@ -2752,9 +2788,6 @@ fn apply_codex_per_model_tiers(
         }
         if let Some(lite) = spec.lite {
             obj.insert("use_responses_lite".into(), json!(lite));
-        }
-        if let Some(mode) = &spec.tool_mode {
-            obj.insert("tool_mode".into(), json!(mode));
         }
     }
 }
@@ -2873,46 +2906,43 @@ pub(crate) fn apply_codex_auto_review_model(catalog: &mut Value, model: &str) ->
 /// Codex 自带的 OpenAI 官方模型列表（`codex debug models --bundled`），给第三方的 GPT
 /// 行按模型名找官方条目用。只缓存成功读到的列表：Codex 升级后要重启 CC Switch 才换新。
 #[cfg(not(test))]
-static CODEX_OPENAI_OFFICIAL_MODELS_CACHE: std::sync::Mutex<Option<Vec<Value>>> =
+static CODEX_OPENAI_OFFICIAL_MODELS_CACHE: std::sync::Mutex<Option<Arc<[Value]>>> =
     std::sync::Mutex::new(None);
 
 #[cfg(test)]
 thread_local! {
-    /// 测试里的官方列表（`None` 时只有编译期内置的 gpt-5.5），不跑本机的 `codex`。
+    /// 测试可注入列表，未注入时读取随包快照，不依赖本机的 Codex。
     static CODEX_OPENAI_OFFICIAL_MODELS_OVERRIDE: std::cell::RefCell<Option<Vec<Value>>> =
         const { std::cell::RefCell::new(None) };
-}
-
-/// 编译期内置的 gpt-5.5：本机没有可用的 `codex` 时唯一的官方条目。
-fn codex_static_official_models() -> Vec<Value> {
-    normalize_codex_native_rows(vec![load_codex_classic_tool_template()]).unwrap_or_default()
 }
 
 /// 和账号无关的 OpenAI 官方模型列表。不用 `models_cache.json`：它是哪个账号、哪个版本
 /// 写的证明不了（见 `codex_official_models`）。
 #[cfg(not(test))]
-fn codex_openai_official_models() -> Vec<Value> {
+fn codex_openai_official_models() -> Arc<[Value]> {
     // 持锁加载：并发的首次调用排队等结果，不会同时各跑一遍 `codex`；没读到就不缓存。
     use crate::sync_utils::MutexExt;
     let mut cache = CODEX_OPENAI_OFFICIAL_MODELS_CACHE.lock_recover();
     if cache.is_none() {
         *cache = load_codex_bundled_models()
             .ok()
-            .and_then(normalize_codex_native_rows);
+            .and_then(normalize_codex_native_rows)
+            .map(openai_catalog::supplement);
     }
-    cache.clone().unwrap_or_else(codex_static_official_models)
+    cache.clone().unwrap_or_else(openai_catalog::snapshot)
 }
 
 #[cfg(test)]
-fn codex_openai_official_models() -> Vec<Value> {
+fn codex_openai_official_models() -> Arc<[Value]> {
     CODEX_OPENAI_OFFICIAL_MODELS_OVERRIDE
         .with(|rows| rows.borrow().clone())
-        .unwrap_or_else(codex_static_official_models)
+        .map(Arc::from)
+        .unwrap_or_else(openai_catalog::snapshot)
 }
 
 /// 按 Codex 自己查模型信息的规则找官方条目（codex-rs `models-manager/src/manager.rs` 的
 /// `construct_model_info_from_candidates`）：先按最长前缀，没有再去掉一层命名空间
-/// （`openai/gpt-5.5`）重试；区分大小写。结果就是没有 CC Switch 的目录时 Codex 会用的那条。
+/// （`openai/gpt-5.5`）重试。额外支持 Bedrock 模型 ID，仅用于匹配元数据。
 fn find_codex_official_model<'a>(model: &str, candidates: &'a [Value]) -> Option<&'a Value> {
     fn longest_prefix<'a>(model: &str, candidates: &'a [Value]) -> Option<&'a Value> {
         candidates
@@ -2925,17 +2955,21 @@ fn find_codex_official_model<'a>(model: &str, candidates: &'a [Value]) -> Option
             .map(|(_, candidate)| candidate)
     }
 
-    longest_prefix(model, candidates).or_else(|| {
-        let (namespace, suffix) = model.split_once('/')?;
-        let simple_namespace = !namespace.is_empty()
-            && namespace
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-        if suffix.contains('/') || !simple_namespace {
-            return None;
-        }
-        longest_prefix(suffix, candidates)
-    })
+    longest_prefix(model, candidates)
+        .or_else(|| {
+            openai_catalog::bedrock_slug(model).and_then(|slug| longest_prefix(slug, candidates))
+        })
+        .or_else(|| {
+            let (namespace, suffix) = model.split_once('/')?;
+            let simple_namespace = !namespace.is_empty()
+                && namespace
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+            if suffix.contains('/') || !simple_namespace {
+                return None;
+            }
+            longest_prefix(suffix, candidates)
+        })
 }
 
 /// 第三方供应商上命中官方的 GPT 行：保留官方的提示词和工具，窗口与档位接受显式覆盖，
@@ -2999,8 +3033,7 @@ fn codex_official_mirror_baseline(official: &Value, model: &str) -> Value {
 /// 镜像的官方能力不用存回表单，显式窗口、显示名另行还原。用户改过显示名的镜像
 /// 仍带官方的 `description`；旧版 ProxyChat 克隆模板时把 `description` 写成显示名，
 /// 靠这一点区分，免得把旧行误当镜像、丢掉用户填的窗口。
-fn is_codex_official_mirror(entry: &Value, model: &str, official: &Value) -> bool {
-    let expected = codex_official_mirror_baseline(official, model);
+fn is_codex_official_mirror(entry: &Value, expected: &Value) -> bool {
     // 旧格式只有 base_instructions。提示词和工具也须匹配，避免把 Anthropic
     // 通用模板或从其他模型克隆的 Chat 条目误认成官方镜像。
     if entry
@@ -3071,7 +3104,7 @@ fn codex_catalog_from_specs_for_row(
     // 官方条目里的 custom 工具，这条路不照搬。Copilot 仍按自身的目录配置生成，
     // 保留账号模型的上下文窗口和并行工具能力，而不是套用官方 GPT 的能力。
     let official = match profile {
-        CodexCatalogToolProfile::Anthropic | CodexCatalogToolProfile::Copilot => Vec::new(),
+        CodexCatalogToolProfile::Anthropic | CodexCatalogToolProfile::Copilot => Arc::default(),
         CodexCatalogToolProfile::NativeResponses | CodexCatalogToolProfile::ProxyChat => {
             codex_openai_official_models()
         }
@@ -3193,6 +3226,7 @@ pub(crate) fn codex_single_model_catalog(
     // 行里本来就没配目录：Lite 跟 Codex 自己的默认（同 `codex_stack_third_party_rows`）。
     if let Some(Value::Array(entries)) = catalog.get_mut("models") {
         apply_codex_responses_lite(entries, &specs, profile, true);
+        apply_codex_per_model_tiers(entries, &specs, profile);
     }
     Ok(catalog)
 }
@@ -3438,7 +3472,7 @@ fn apply_codex_responses_lite(
     let official = if row_has_no_catalog && profile == CodexCatalogToolProfile::NativeResponses {
         codex_openai_official_models()
     } else {
-        Vec::new()
+        Arc::default()
     };
     for (entry, spec) in entries.iter_mut().zip(specs) {
         let lite = find_codex_official_model(&spec.model, &official)
@@ -3652,7 +3686,7 @@ fn build_simplified_catalog_from_texts(config_text: &str, catalog_text: &str) ->
     let default_context_window =
         extract_codex_top_level_u64(config_text, "model_context_window").unwrap_or(128_000);
 
-    let mut official: Option<Vec<Value>> = None;
+    let mut official: Option<Arc<[Value]>> = None;
     // 镜像行默认清空速度档，带着就是卡上开了「保留官方 Fast 档」。
     let mut official_speed_tiers = false;
     let mut entries = Vec::with_capacity(models.len());
@@ -3672,6 +3706,12 @@ fn build_simplified_catalog_from_texts(config_text: &str, catalog_text: &str) ->
         ) {
             continue;
         }
+        let bedrock = entry.get("cc_switch_bedrock") == Some(&Value::Bool(true));
+        let mut restored = serde_json::Map::new();
+        restored.insert("model".into(), json!(model));
+        if bedrock {
+            restored.insert("bedrock".into(), json!(true));
+        }
         // 官方镜像只还原模型名及窗口、档位的显式差异，不能把官方能力当成用户填的存回库里。
         // 新旧指令字段都可用于识别；通用模板和旧版 Chat 克隆仍需经过下面的镜像比对。
         if entry
@@ -3681,10 +3721,17 @@ fn build_simplified_catalog_from_texts(config_text: &str, catalog_text: &str) ->
             || entry.get("base_instructions").is_some_and(Value::is_string)
         {
             let official = official.get_or_insert_with(codex_openai_official_models);
-            if let Some(found) = find_codex_official_model(model, official)
-                .filter(|found| is_codex_official_mirror(entry, model, found))
+            if let Some(ref found) = find_codex_official_model(model, official)
+                .map(|found| {
+                    let mut row = codex_official_mirror_baseline(found, model);
+                    if bedrock || openai_catalog::bedrock_slug(model).is_some() {
+                        openai_catalog::apply_bedrock(&mut row);
+                    }
+                    row
+                })
+                .filter(|row| is_codex_official_mirror(entry, row))
             {
-                let mut restored = json!({ "model": model });
+                let mut restored = Value::Object(restored);
                 let fallback_window =
                     extract_codex_top_level_u64(config_text, "model_context_window")
                         .or_else(|| found.get("context_window").and_then(Value::as_u64));
@@ -3695,7 +3742,6 @@ fn build_simplified_catalog_from_texts(config_text: &str, catalog_text: &str) ->
                 {
                     restored["contextWindow"] = json!(window);
                 }
-                let mirrored_name = codex_official_mirror_baseline(found, model);
                 if let Some(name) = entry
                     .get("display_name")
                     .and_then(Value::as_str)
@@ -3703,8 +3749,7 @@ fn build_simplified_catalog_from_texts(config_text: &str, catalog_text: &str) ->
                     .filter(|name| {
                         !name.is_empty()
                             && *name != model
-                            && mirrored_name.get("display_name").and_then(Value::as_str)
-                                != Some(*name)
+                            && found.get("display_name").and_then(Value::as_str) != Some(*name)
                     })
                 {
                     restored["displayName"] = json!(name);
@@ -3752,8 +3797,7 @@ fn build_simplified_catalog_from_texts(config_text: &str, catalog_text: &str) ->
             }
         }
 
-        let mut obj = serde_json::Map::new();
-        obj.insert("model".to_string(), json!(model));
+        let mut obj = restored;
         if let Some(lite) = entry.get("cc_switch_lite").and_then(Value::as_bool) {
             obj.insert("lite".into(), json!(lite));
         }
