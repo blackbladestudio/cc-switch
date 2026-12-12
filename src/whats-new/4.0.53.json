@@ -1,0 +1,20 @@
+{
+  "version": "4.0.53",
+  "studioRelease": true,
+  "items": [
+    {
+      "type": "improve",
+      "zh": "同步上游 4.0.52，保留工作室登录、团队供应商同步和人民币计费",
+      "zh-TW": "同步上游 4.0.52，保留工作室登入、團隊供應商同步和人民幣計費",
+      "en": "Updated to 4.0.52 with studio sign-in, team provider sync and CNY pricing preserved",
+      "ja": "上流の 4.0.52 に統合し、スタジオ認証・チーム同期・人民元料金を維持"
+    },
+    {
+      "type": "improve",
+      "zh": "Claude 桌面版可同时设置按模型转发和自定义请求头",
+      "zh-TW": "Claude 桌面版可同時設定按模型轉發和自訂請求標頭",
+      "en": "Claude Desktop supports per-model routing alongside custom request headers",
+      "ja": "Claude Desktop でモデル別の転送とカスタムヘッダーを併用可能に"
+    }
+  ]
+}

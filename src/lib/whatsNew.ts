@@ -17,6 +17,7 @@ export type WhatsNewItem = { type: WhatsNewItemType } & Record<
 >;
 
 export interface WhatsNewEntry {
+  studioRelease?: boolean;
   version: string;
   /** 空数组 = 这一版不弹窗（纯构建、CI 之类的版本） */
   items: WhatsNewItem[];
@@ -93,6 +94,14 @@ export function changelogUrl(
   language: WhatsNewLanguage,
   version?: string,
 ): string {
+  if (
+    version &&
+    WHATS_NEW_ENTRIES.some(
+      (entry) => entry.version === version && entry.studioRelease,
+    )
+  ) {
+    return `https://github.com/blackbladestudio/cc-switch/releases/tag/v${version}`;
+  }
   const siteLanguage = language === "zh-TW" ? "zh" : language;
   const base = `https://ccswitch.io/${siteLanguage}/changelog`;
   return version ? `${base}/${version}` : base;

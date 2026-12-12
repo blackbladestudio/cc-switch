@@ -87,6 +87,12 @@ describe("language and links", () => {
     expect(resolveWhatsNewLanguage("fr")).toBe("en");
   });
 
+  it("links studio release details to the fork", () => {
+    expect(changelogUrl("zh", "4.0.53")).toBe(
+      "https://github.com/blackbladestudio/cc-switch/releases/tag/v4.0.53",
+    );
+  });
+
   it("links to the website changelog, Traditional Chinese uses the zh pages", () => {
     expect(changelogUrl("en", "4.0.2")).toBe(
       "https://ccswitch.io/en/changelog/4.0.2",
