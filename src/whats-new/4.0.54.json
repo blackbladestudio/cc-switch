@@ -1,0 +1,20 @@
+{
+  "version": "4.0.54",
+  "studioRelease": true,
+  "items": [
+    {
+      "type": "new",
+      "zh": "Windows 版自动安装和更新 BlackBlade ImageGen",
+      "zh-TW": "Windows 版自動安裝和更新 BlackBlade ImageGen",
+      "en": "CC Switch for Windows installs and updates BlackBlade ImageGen for studio users",
+      "ja": "Windows 版でスタジオ利用者向けに BlackBlade ImageGen を自動導入・更新"
+    },
+    {
+      "type": "new",
+      "zh": "Codex 使用 Bedrock 时可用 $image2 生图和改图",
+      "zh-TW": "Codex 使用 Bedrock 時可用 $image2 產生和編輯圖片",
+      "en": "Use $image2 in Codex to generate or edit images without switching away from Bedrock",
+      "ja": "Codex で Bedrock のまま $image2 で画像を生成・編集できます"
+    }
+  ]
+}

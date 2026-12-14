@@ -25,6 +25,39 @@ const SUPPORTED_APPS: [&str; 4] = ["claude", "claude-desktop", "codex", "gemini"
 
 pub struct TeamProviderService;
 
+#[cfg(all(windows, bundled_image2, not(test)))]
+#[path = "../../../../tools/image2/src/install.rs"]
+mod image2;
+
+/// Only provision the embedded binary for an active BlackBlade Codex team account.
+/// The remote registry never supplies executable content or install paths.
+pub(crate) fn sync_image2(_db: &Database) {
+    #[cfg(all(windows, bundled_image2, not(test)))]
+    {
+        let Ok(Some(provider)) = _db.get_provider_by_id(
+            "team-codex-blackblade-chatgpt",
+            &crate::app_config::AppType::Codex,
+        ) else {
+            return;
+        };
+        let Some(team) = provider.meta.and_then(|meta| meta.team_managed) else {
+            return;
+        };
+        if team.team_id != "blackblade"
+            || team.registry_entry_id.as_deref() != Some("blackblade-chatgpt")
+            || team.removed != Some(false)
+        {
+            return;
+        }
+        let home = crate::config::get_home_dir();
+        if home.is_absolute() {
+            if let Err(err) = image2::install(&home, include_bytes!(env!("CC_SWITCH_IMAGE2_EXE"))) {
+                log::warn!("Image2 Skill 安装失败: {err}");
+            }
+        }
+    }
+}
+
 impl TeamProviderService {
     pub async fn fetch_registry_only(
         source_url: &str,
@@ -111,6 +144,7 @@ impl TeamProviderService {
         }
 
         mark_missing_registry_ids(db, &registry_ids, &mut summary)?;
+        sync_image2(db);
 
         let mut status = settings::get_team_provider_sync_settings()
             .map(|sync| sync.status)

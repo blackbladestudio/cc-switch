@@ -1,0 +1,4 @@
+interface:
+  display_name: "BlackBlade ImageGen"
+  short_description: "通过工作室 API Console 生成图片、编辑参考图并保存到工作区"
+  default_prompt: "用 $image2 画一张海边灯塔的水彩插画。"

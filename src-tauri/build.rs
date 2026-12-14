@@ -1,4 +1,10 @@
 fn main() {
+    // Windows release builds carry the matching standalone CLI in the application.
+    println!("cargo:rustc-check-cfg=cfg(bundled_image2)");
+    println!("cargo:rerun-if-env-changed=CC_SWITCH_IMAGE2_EXE");
+    if std::env::var_os("CC_SWITCH_IMAGE2_EXE").is_some() {
+        println!("cargo:rustc-cfg=bundled_image2");
+    }
     tauri_build::build();
 
     // Windows: Embed Common Controls v6 manifest for test binaries

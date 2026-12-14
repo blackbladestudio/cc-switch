@@ -168,6 +168,12 @@ jobs:
           WINDOWS_RELEASE_ARCH: ${{ matrix.arch || 'x86_64' }}
         run: |
           $ErrorActionPreference = 'Stop'
+          $imageTarget = if ($env:WINDOWS_RELEASE_ARCH -eq 'arm64') { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
+          cargo test --locked --release --manifest-path tools/image2/Cargo.toml --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --locked --release --manifest-path tools/image2/Cargo.toml --target $imageTarget
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:CC_SWITCH_IMAGE2_EXE = (Resolve-Path "tools/image2/target/$imageTarget/release/image2.exe").Path
           # 只发布 MSI（和便携版 exe），不打用不上的 NSIS 安装包
           if ($env:WINDOWS_RELEASE_ARCH -eq 'arm64') {
             pnpm tauri build --target aarch64-pc-windows-msvc --bundles msi
@@ -499,12 +505,11 @@ jobs:
           body: |
             ## CC Switch ${{ github.ref_name }} · BlackBlade 定制版
 
-            同步上游 v4.0.52（74136b06f），保留工作室登录、团队供应商同步、人民币计费和按模型设置接口的功能。
+            新增 **BlackBlade ImageGen**。在 Windows 上更新并启动 CC Switch，已同步 BlackBlade 团队 Codex 供应商的用户会自动安装或更新 `$image2`。
 
-            - Codex 本机目录缺少 GPT-6.3 Astra 时，使用随包提供的官方模型定义。模型能否调用取决于供应商和账号权限。
-            - 原生 Responses 模型行新增 Bedrock 开关，支持短模型名和带区域前缀的模型 ID。
-            - Claude 桌面版可同时设置按模型转发和自定义请求头。
-            - 修复便携版下载链接，更新继续使用 BlackBlade 仓库。
+            - 新建 Codex 对话，输入 `$image2 画一张海边灯塔的水彩画`，也可以指定本地图片进行编辑。使用 Bedrock 时无需切换聊天模型。
+            - 生成和编辑使用个人工作室令牌，通过 API Console 调用 GPT-Image-2，按用量计费。编辑时会上传所选图片。
+            - 默认将 PNG 保存到工作区的 `output/image2/`，保留已有文件。若同名技能由其他工具安装，CC Switch 会保留原目录。
 
             **Windows x64** 可下载 MSI 安装包或 Portable ZIP。
           files: release-assets/*
