@@ -5216,6 +5216,7 @@
       "inApp": "Enabled in {{app}}"
     },
     "source": {
+      "studio": "Studio built-in",
       "local": "Local"
     },
     "bulk": {

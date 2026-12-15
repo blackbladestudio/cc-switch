@@ -38,6 +38,8 @@ export function useApplyTeamRegistry() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TEAM_SYNC_STATUS_KEY });
       queryClient.invalidateQueries({ queryKey: ["providers"] });
+      queryClient.invalidateQueries({ queryKey: ["skills", "installed"] });
+      queryClient.invalidateQueries({ queryKey: ["skills", "unmanaged"] });
     },
   });
 }

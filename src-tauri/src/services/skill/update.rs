@@ -881,7 +881,7 @@ impl SkillService {
         let mut candidates = Vec::new();
 
         for skill in skills.into_values() {
-            if skill.repo_owner.is_some() {
+            if skill.repo_owner.is_some() || image2::is_bundle(&skill) {
                 continue;
             }
             let directory = match Self::require_valid_directory(&skill.directory) {

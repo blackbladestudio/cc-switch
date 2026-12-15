@@ -337,13 +337,21 @@ const UnifiedSkillsPanel: React.FC<UnifiedSkillsPanelProps> = ({
   }, [updatesCheckedAt, i18n.language, t]);
 
   // ─── 来源 / 筛选 ────────────────────────────────────────────────────
-  const sourceKey = (skill: InstalledSkill) =>
-    skill.repoOwner && skill.repoName
+  const sourceKey = (skill: InstalledSkill) => {
+    if (skill.id === "local:image2" && skill.name === "BlackBlade ImageGen") {
+      return "studio";
+    }
+    return skill.repoOwner && skill.repoName
       ? `repo:${skill.repoOwner}/${skill.repoName}`
       : "local";
+  };
 
   const sourceLabel = (key: string) =>
-    key === "local" ? t("skillsPage.source.local") : key.slice(5);
+    key === "studio"
+      ? t("skillsPage.source.studio")
+      : key === "local"
+        ? t("skillsPage.source.local")
+        : key.slice(5);
 
   const sourceOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -1388,11 +1396,7 @@ const UnifiedSkillsPanel: React.FC<UnifiedSkillsPanelProps> = ({
                     onHighlightDone={() => setHighlightId(null)}
                     fails={fails}
                     disabled={controlsDisabled}
-                    sourceText={
-                      skill.repoOwner && skill.repoName
-                        ? `${skill.repoOwner}/${skill.repoName}`
-                        : t("skillsPage.source.local")
-                    }
+                    sourceText={sourceLabel(sourceKey(skill))}
                     onPick={(checked) =>
                       setSelected((prev) => {
                         const next = new Set(prev);

@@ -505,11 +505,11 @@ jobs:
           body: |
             ## CC Switch ${{ github.ref_name }} · BlackBlade 定制版
 
-            新增 **BlackBlade ImageGen**。在 Windows 上更新并启动 CC Switch，已同步 BlackBlade 团队 Codex 供应商的用户会自动安装或更新 `$image2`。
+            修复了 **BlackBlade ImageGen** 已安装却不显示在 CC Switch 技能列表中的问题。
 
-            - 新建 Codex 对话，输入 `$image2 画一张海边灯塔的水彩画`，也可以指定本地图片进行编辑。使用 Bedrock 时无需切换聊天模型。
-            - 生成和编辑使用个人工作室令牌，通过 API Console 调用 GPT-Image-2，按用量计费。编辑时会上传所选图片。
-            - 默认将 PNG 保存到工作区的 `output/image2/`，保留已有文件。若同名技能由其他工具安装，CC Switch 会保留原目录。
+            - 更新并启动 CC Switch 后，已同步 BlackBlade 团队 Codex 供应商的用户可在「Skills → 已安装」看到标为「工作室内置」的 BlackBlade ImageGen，无需手动导入。
+            - 保留 v4.0.54 的 `$image2` 入口。可按应用启用或禁用，重新启动及团队同步时保留选择。其他来源的同名技能不会被覆盖。
+            - 新建对话后可用 `$image2` 生成或编辑图片，使用个人工作室额度。编辑时会将指定图片上传到 API Console。
 
             **Windows x64** 可下载 MSI 安装包或 Portable ZIP。
           files: release-assets/*

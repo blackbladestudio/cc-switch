@@ -14,6 +14,8 @@ $cli = Join-Path $HOME '.agents\skills\image2\scripts\image2.exe'
 & $cli status
 ```
 
+CC Switch 4.0.55 起，团队版在「Skills → 已安装」登记 BlackBlade ImageGen。工作室维护的主副本位于 CC Switch 数据目录的 skills 子目录，Codex 沿用 ~/.agents/skills/image2，其他应用按开关安装。已安装列表中的卸载会阻止后续自动重装，可从技能备份恢复。
+
 安装包内含技能文本，安装后不需要 Rust 或 Python。安装器仅更新带 CC Switch 所有权标记的同名目录。不会修改 PATH 或 Codex 配置。新会话可发现技能。状态命令只检查模型列表，不执行推理。
 
 CLI 只读查询当前用户 CC Switch 数据库中的 BlackBlade 团队 Codex 供应商。网关固定为 `https://apiconsole.blackblade.com/v1`，不跟随重定向。使用工作室网络和受信任的 Windows 根证书。认证失败时检查个人团队令牌及模型权限。

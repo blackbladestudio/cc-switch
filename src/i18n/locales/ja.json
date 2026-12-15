@@ -5216,6 +5216,7 @@
       "inApp": "{{app}} で有効"
     },
     "source": {
+      "studio": "スタジオ標準",
       "local": "ローカル"
     },
     "bulk": {

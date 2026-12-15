@@ -25,10 +25,6 @@ const SUPPORTED_APPS: [&str; 4] = ["claude", "claude-desktop", "codex", "gemini"
 
 pub struct TeamProviderService;
 
-#[cfg(all(windows, bundled_image2, not(test)))]
-#[path = "../../../../tools/image2/src/install.rs"]
-mod image2;
-
 /// Only provision the embedded binary for an active BlackBlade Codex team account.
 /// The remote registry never supplies executable content or install paths.
 pub(crate) fn sync_image2(_db: &Database) {
@@ -49,11 +45,11 @@ pub(crate) fn sync_image2(_db: &Database) {
         {
             return;
         }
-        let home = crate::config::get_home_dir();
-        if home.is_absolute() {
-            if let Err(err) = image2::install(&home, include_bytes!(env!("CC_SWITCH_IMAGE2_EXE"))) {
-                log::warn!("Image2 Skill 安装失败: {err}");
-            }
+        if let Err(err) = crate::services::skill::image2::provision(
+            _db,
+            include_bytes!(env!("CC_SWITCH_IMAGE2_EXE")),
+        ) {
+            log::warn!("BlackBlade ImageGen registration failed: {err:#}");
         }
     }
 }

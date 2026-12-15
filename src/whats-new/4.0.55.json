@@ -1,0 +1,20 @@
+{
+  "version": "4.0.55",
+  "studioRelease": true,
+  "items": [
+    {
+      "type": "fix",
+      "zh": "已安装列表现在会显示工作室内置的 BlackBlade ImageGen",
+      "zh-TW": "已安裝清單現在會顯示工作室內建的 BlackBlade ImageGen",
+      "en": "BlackBlade ImageGen now appears in the Installed skills list for studio users",
+      "ja": "スタジオ標準の BlackBlade ImageGen がインストール済み一覧に表示されます"
+    },
+    {
+      "type": "improve",
+      "zh": "可按应用开关 ImageGen，重启和团队同步后保留选择",
+      "zh-TW": "可按應用程式開關 ImageGen，重啟和團隊同步後保留選擇",
+      "en": "ImageGen keeps your per-app choices across restarts and team syncs",
+      "ja": "再起動やチーム同期後も ImageGen のアプリ別設定が保持されます"
+    }
+  ]
+}

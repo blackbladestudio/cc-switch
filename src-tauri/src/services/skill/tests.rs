@@ -5414,3 +5414,95 @@ fn deployment_hash_protects_user_files_dirs_and_symlinks_around_pycache() {
         SkillService::remove_path(&pyc_junction).unwrap();
     }
 }
+
+#[test]
+#[serial_test::serial]
+fn image2_adopts_legacy_bundle_and_respects_user_choices() {
+    let tmp = tempdir().unwrap();
+    let home = TestHomeGuard::set(tmp.path());
+    let _location = StorageLocationGuard::set(&home, SkillStorageLocation::CcSwitch);
+    let db = Arc::new(Database::memory().unwrap());
+    let live = image2::bundle::install(tmp.path(), b"legacy").unwrap();
+    image2::provision(&db, b"next").unwrap();
+    let skills = SkillService::get_all_installed(&db).unwrap();
+    assert_eq!(skills.len(), 1);
+    let skill = &skills[0];
+    assert_eq!(skill.name, "BlackBlade ImageGen");
+    assert!(skill.apps.codex);
+    assert_eq!(fs::read(live.join("scripts/image2.exe")).unwrap(), b"next");
+    assert!(!SkillService::scan_unmanaged(&db)
+        .unwrap()
+        .iter()
+        .any(|item| item.directory == "image2"));
+    SkillService::toggle_app(&db, &skill.id, &AppType::Claude, true).unwrap();
+    SkillService::toggle_app(&db, &skill.id, &AppType::Codex, false).unwrap();
+    image2::provision(&db, b"updated").unwrap();
+    assert!(!live.exists());
+    assert_eq!(
+        fs::read(tmp.path().join(".claude/skills/image2/scripts/image2.exe")).unwrap(),
+        b"updated"
+    );
+    let updated = db.get_installed_skill(&skill.id).unwrap().unwrap();
+    assert!(!updated.apps.codex && updated.apps.claude);
+    assert_eq!(updated.installed_at, skill.installed_at);
+    SkillService::toggle_app(&db, &skill.id, &AppType::Codex, true).unwrap();
+    assert!(live.join("SKILL.md").is_file());
+    SkillService::uninstall(&db, &skill.id).unwrap();
+    image2::provision(&db, b"updated").unwrap();
+    assert!(!live.exists() && db.get_all_installed_skills().unwrap().is_empty());
+}
+
+#[test]
+#[serial_test::serial]
+fn image2_preserves_foreign_folder_and_works_in_unified_storage() {
+    let tmp = tempdir().unwrap();
+    let home = TestHomeGuard::set(tmp.path());
+    let _location = StorageLocationGuard::set(&home, SkillStorageLocation::Unified);
+    let db = Arc::new(Database::memory().unwrap());
+    let live = tmp.path().join(".agents/skills/image2");
+    write_skill(&live, "foreign");
+    let prev = fs::read(live.join("SKILL.md")).unwrap();
+    assert!(image2::provision(&db, b"bundle").is_err());
+    assert_eq!(fs::read(live.join("SKILL.md")).unwrap(), prev);
+    assert!(db.get_all_installed_skills().unwrap().is_empty());
+    fs::rename(&live, tmp.path().join("unrelated")).unwrap();
+    image2::provision(&db, b"bundle").unwrap();
+    image2::provision(&db, b"bundle").unwrap();
+    assert_eq!(SkillService::get_all_installed(&db).unwrap().len(), 1);
+    SkillService::toggle_app(&db, "local:image2", &AppType::Codex, false).unwrap();
+    image2::provision(&db, b"bundle").unwrap();
+    assert!(!live.exists());
+    assert!(SkillService::get_installed_skill_dir("image2")
+        .unwrap()
+        .join("SKILL.md")
+        .exists());
+}
+
+#[test]
+#[serial_test::serial]
+fn image2_adopts_manual_import_without_duplicate_codex_entry() {
+    let tmp = tempdir().unwrap();
+    let home = TestHomeGuard::set(tmp.path());
+    let _location = StorageLocationGuard::set(&home, SkillStorageLocation::CcSwitch);
+    let db = Arc::new(Database::memory().unwrap());
+    let live = image2::bundle::install(tmp.path(), b"old").unwrap();
+    let src = image2::source();
+    SkillService::copy_dir_recursive(&live, &src).unwrap();
+    let duplicate = SkillService::get_app_skills_dir(&AppType::Codex)
+        .unwrap()
+        .join("image2");
+    SkillService::copy_dir_recursive(&src, &duplicate).unwrap();
+    let mut row = poisoned_skill("local:image2", "image2");
+    row.name = "image2".into();
+    row.apps.codex = true;
+    row.apps.claude = true;
+    db.save_skill(&row).unwrap();
+    image2::provision(&db, b"new").unwrap();
+    assert!(!duplicate.exists());
+    assert!(live.join("SKILL.md").is_file());
+    let skills = SkillService::get_all_installed(&db).unwrap();
+    assert_eq!(skills.len(), 1);
+    assert_eq!(skills[0].apps, row.apps);
+    assert_eq!(skills[0].name, "BlackBlade ImageGen");
+    assert_eq!(SkillService::refresh_local_skill_metadata(&db).unwrap(), 0);
+}

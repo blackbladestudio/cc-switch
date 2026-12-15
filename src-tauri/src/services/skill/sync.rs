@@ -332,8 +332,11 @@ impl SkillService {
         // directory 可能来自被污染的 DB 行（如同步导入的远端快照），join 前必须校验。
         let directory = Self::require_valid_directory(directory)?;
 
+        let source = Self::get_installed_skill_dir(&directory)?;
+        if image2::managed(&directory) {
+            return image2::deploy(&source, app);
+        }
         let ssot_dir = Self::get_ssot_dir()?;
-        let source = ssot_dir.join(&directory);
 
         Self::validate_sync_source_dir(&source, &directory)?;
 
@@ -530,6 +533,9 @@ impl SkillService {
         // 这里执行的是删除操作，join 前必须校验，防止任意目录删除。
         let directory = Self::require_valid_directory(directory)?;
 
+        if image2::managed(&directory) {
+            return image2::remove_deployment(app, preserved_paths);
+        }
         let ssot_dir = Self::get_ssot_dir()?;
         let app_dir = Self::get_distinct_app_skills_dir(&ssot_dir, app)?;
         let skill_path = app_dir.join(&directory);
@@ -650,7 +656,7 @@ impl SkillService {
                 }
 
                 if let Some(skill) = indexed_skills.get(&dir_name.to_lowercase()) {
-                    if !skill.apps.is_enabled_for(app) {
+                    if !skill.apps.is_enabled_for(app) && !image2::is_bundle(skill) {
                         Self::remove_path(&path)?;
                     }
                     continue;

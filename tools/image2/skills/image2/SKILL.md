@@ -8,7 +8,7 @@ description: 在工作室的 Codex 或 Bedrock 对话中用 API Console 的 GPT-
 通过本技能目录下的 `scripts/image2.exe` 调用工作室网关。保持当前工作目录，以便解析用户的文件和输出路径。无需切换模型、改 Codex 配置、读取密钥或运行其他生图工具。
 
 - 生成时保留用户指定的主体、构图、画幅、文字和风格。编辑时选择用户指明的本地图片，续改时优先使用上一轮返回的原图路径。明确要改动和保留的细节。不要把工作区内无关的文件发送给网关。
-- 用独立参数传入提示词和路径，避免拼接 shell 指令。以下 PowerShell 示例使用默认安装位置。如果在其他位置加载，从当前 SKILL.md 的目录定位可执行文件。
+- 用独立参数传入提示词和路径，避免拼接 shell 指令。优先使用当前 SKILL.md 所在目录的 scripts/image2.exe。以下 PowerShell 示例使用 Codex 的默认安装位置。
 
 ```powershell
 $cli = Join-Path $HOME '.agents/skills/image2/scripts/image2.exe'

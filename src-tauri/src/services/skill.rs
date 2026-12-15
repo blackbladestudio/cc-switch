@@ -26,6 +26,7 @@ use crate::services::skill_repo_tokens::{RepoTokenList, RepoTokenStore};
 mod backup;
 mod discovery;
 mod download;
+pub(crate) mod image2;
 mod repo;
 mod skills_sh;
 mod sync;
@@ -775,6 +776,11 @@ impl SkillService {
     /// 已安装 Skill 在 SSOT 目录下的主副本路径（目录名先过路径穿越校验）
     pub fn get_installed_skill_dir(directory: &str) -> Result<PathBuf> {
         let directory = Self::require_valid_directory(directory)?;
+        // The bundled copy stays outside the auto-discovered .agents directory,
+        // even when that directory is the storage location for ordinary skills.
+        if image2::managed(&directory) {
+            return Ok(image2::source());
+        }
         Ok(Self::get_ssot_dir()?.join(directory))
     }
 
@@ -1192,8 +1198,11 @@ impl SkillService {
         let (backup_path, preserved_pi_path, pi_cleanup_incomplete) =
             match Self::require_valid_directory(&skill.directory) {
                 Ok(directory) => {
-                    let ssot_dir = Self::get_ssot_dir()?;
-                    let source = ssot_dir.join(&directory);
+                    let source = Self::get_installed_skill_dir(&directory)?;
+                    let ssot_dir = source
+                        .parent()
+                        .context("Missing Skill directory")?
+                        .to_path_buf();
                     let mut managed_destinations = Vec::new();
                     for app in [
                         AppType::Mcode,
@@ -1345,6 +1354,10 @@ impl SkillService {
                 }
             };
 
+        // Keep an explicit uninstall across team syncs. A restored row takes priority.
+        if image2::is_bundle(&skill) {
+            db.set_setting(image2::OPT_OUT, "true")?;
+        }
         // 从数据库删除
         db.delete_skill(id)?;
 
@@ -1406,6 +1419,9 @@ impl SkillService {
         };
 
         for skill in skills.values() {
+            if image2::is_bundle(skill) {
+                continue;
+            }
             // 下面是 rename 与 remove_dir_all，脏 directory 可把任意目录搬走或删掉。
             // 软失败：本函数已有 errors 收集通道，记一条继续处理其余 skill，
             // 不要整体中断——用户只是在切换存储位置。
@@ -1586,8 +1602,11 @@ impl SkillService {
                 return Ok(());
             }
             let directory = Self::require_valid_directory(&skill.directory)?;
-            let ssot = Self::get_ssot_dir()?;
-            let source = ssot.join(&directory);
+            let source = Self::get_installed_skill_dir(&directory)?;
+            let ssot = source
+                .parent()
+                .context("Missing Skill directory")?
+                .to_path_buf();
             let native_dir = Self::get_distinct_app_skills_dir(&ssot, app)?;
             let native = native_dir.join(&directory);
             Self::ensure_pi_skill_destination_matches(&source, &native, &directory, app)?;

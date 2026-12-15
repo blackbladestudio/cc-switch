@@ -5216,6 +5216,7 @@
       "inApp": "在 {{app}} 启用"
     },
     "source": {
+      "studio": "工作室内置",
       "local": "本地"
     },
     "bulk": {

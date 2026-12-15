@@ -5180,6 +5180,7 @@
       "inApp": "In {{app}} aktiviert"
     },
     "source": {
+      "studio": "Studio-Standard",
       "local": "Lokal"
     },
     "bulk": {

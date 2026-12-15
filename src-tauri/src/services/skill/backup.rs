@@ -90,8 +90,12 @@ impl SkillService {
         // 未经任何校验就直接 join——可穿越出 SSOT 目录写任意位置。必须先校验。
         let directory = Self::require_valid_directory(&metadata.skill.directory)?;
 
-        let ssot_dir = Self::get_ssot_dir()?;
-        let restore_path = ssot_dir.join(&directory);
+        let restore_path =
+            if image2::is_bundle(&metadata.skill) && image2::bundle::owned(&backup_skill_dir) {
+                image2::source()
+            } else {
+                Self::get_ssot_dir()?.join(&directory)
+            };
         if restore_path.exists() || Self::is_symlink(&restore_path) {
             return Err(anyhow!(
                 "Restore target already exists: {}",
@@ -140,7 +144,7 @@ impl SkillService {
         // 在界面上列出——脏 directory 在这里等于任意文件读取 + 外泄通道。
         let directory = Self::require_valid_directory(&skill.directory)?;
 
-        let ssot_path = Self::get_ssot_dir()?.join(&directory);
+        let ssot_path = Self::get_installed_skill_dir(&directory)?;
         if ssot_path.is_dir()
             && !excluded_paths
                 .iter()

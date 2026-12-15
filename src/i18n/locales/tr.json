@@ -5095,6 +5095,7 @@
       "inApp": "{{app}}'de etkinleştirildi"
     },
     "source": {
+      "studio": "Stüdyo ile birlikte",
       "local": "Yerel"
     },
     "bulk": {

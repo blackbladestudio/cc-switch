@@ -9,13 +9,20 @@ const META: &[u8] = include_bytes!("../skills/image2/agents/openai.yaml");
 const OWNER: &[u8] = b"blackblade/cc-switch/image2\n";
 
 /// Only manage this bundle, never overwrite a third-party skill with the same name.
+#[allow(dead_code)]
 pub fn install(home: &Path, exe: &[u8]) -> io::Result<PathBuf> {
-    let root = home.join(".agents/skills/image2");
+    install_at(home.join(".agents/skills/image2"), exe)
+}
+
+pub fn owned(root: &Path) -> bool {
+    let marker = root.join(".cc-switch");
+    !root.is_symlink() && !marker.is_symlink() && fs::read(marker).ok().as_deref() == Some(OWNER)
+}
+
+pub fn install_at(root: PathBuf, exe: &[u8]) -> io::Result<PathBuf> {
     let marker = root.join(".cc-switch");
     if root.try_exists()? {
-        if root.symlink_metadata()?.file_type().is_symlink()
-            || fs::read(&marker).ok().as_deref() != Some(OWNER)
-        {
+        if !owned(&root) {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
                 "已存在其他 image2 Skill，保留原目录",
