@@ -27,7 +27,7 @@ pub struct TeamProviderService;
 
 /// Only provision the embedded binary for an active BlackBlade Codex team account.
 /// The remote registry never supplies executable content or install paths.
-pub(crate) fn sync_image2(_db: &Database) {
+pub(crate) fn sync_studio_skills(_db: &Database) {
     #[cfg(all(windows, bundled_image2, not(test)))]
     {
         let Ok(Some(provider)) = _db.get_provider_by_id(
@@ -45,11 +45,11 @@ pub(crate) fn sync_image2(_db: &Database) {
         {
             return;
         }
-        if let Err(err) = crate::services::skill::image2::provision(
-            _db,
-            include_bytes!(env!("CC_SWITCH_IMAGE2_EXE")),
-        ) {
-            log::warn!("BlackBlade ImageGen registration failed: {err:#}");
+        let exe = include_bytes!(env!("CC_SWITCH_IMAGE2_EXE"));
+        for bundle in crate::services::skill::studio::BUNDLES {
+            if let Err(err) = bundle.provision(_db, exe) {
+                log::warn!("{} registration failed: {err:#}", bundle.name);
+            }
         }
     }
 }
@@ -140,7 +140,7 @@ impl TeamProviderService {
         }
 
         mark_missing_registry_ids(db, &registry_ids, &mut summary)?;
-        sync_image2(db);
+        sync_studio_skills(db);
 
         let mut status = settings::get_team_provider_sync_settings()
             .map(|sync| sync.status)

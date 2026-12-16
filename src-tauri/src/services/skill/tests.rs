@@ -5422,8 +5422,8 @@ fn image2_adopts_legacy_bundle_and_respects_user_choices() {
     let home = TestHomeGuard::set(tmp.path());
     let _location = StorageLocationGuard::set(&home, SkillStorageLocation::CcSwitch);
     let db = Arc::new(Database::memory().unwrap());
-    let live = image2::bundle::install(tmp.path(), b"legacy").unwrap();
-    image2::provision(&db, b"next").unwrap();
+    let live = studio::bundle::install(tmp.path(), b"legacy").unwrap();
+    studio::bundle::IMAGE.provision(&db, b"next").unwrap();
     let skills = SkillService::get_all_installed(&db).unwrap();
     assert_eq!(skills.len(), 1);
     let skill = &skills[0];
@@ -5436,7 +5436,7 @@ fn image2_adopts_legacy_bundle_and_respects_user_choices() {
         .any(|item| item.directory == "image2"));
     SkillService::toggle_app(&db, &skill.id, &AppType::Claude, true).unwrap();
     SkillService::toggle_app(&db, &skill.id, &AppType::Codex, false).unwrap();
-    image2::provision(&db, b"updated").unwrap();
+    studio::bundle::IMAGE.provision(&db, b"updated").unwrap();
     assert!(!live.exists());
     assert_eq!(
         fs::read(tmp.path().join(".claude/skills/image2/scripts/image2.exe")).unwrap(),
@@ -5448,7 +5448,7 @@ fn image2_adopts_legacy_bundle_and_respects_user_choices() {
     SkillService::toggle_app(&db, &skill.id, &AppType::Codex, true).unwrap();
     assert!(live.join("SKILL.md").is_file());
     SkillService::uninstall(&db, &skill.id).unwrap();
-    image2::provision(&db, b"updated").unwrap();
+    studio::bundle::IMAGE.provision(&db, b"updated").unwrap();
     assert!(!live.exists() && db.get_all_installed_skills().unwrap().is_empty());
 }
 
@@ -5462,15 +5462,15 @@ fn image2_preserves_foreign_folder_and_works_in_unified_storage() {
     let live = tmp.path().join(".agents/skills/image2");
     write_skill(&live, "foreign");
     let prev = fs::read(live.join("SKILL.md")).unwrap();
-    assert!(image2::provision(&db, b"bundle").is_err());
+    assert!(studio::bundle::IMAGE.provision(&db, b"bundle").is_err());
     assert_eq!(fs::read(live.join("SKILL.md")).unwrap(), prev);
     assert!(db.get_all_installed_skills().unwrap().is_empty());
     fs::rename(&live, tmp.path().join("unrelated")).unwrap();
-    image2::provision(&db, b"bundle").unwrap();
-    image2::provision(&db, b"bundle").unwrap();
+    studio::bundle::IMAGE.provision(&db, b"bundle").unwrap();
+    studio::bundle::IMAGE.provision(&db, b"bundle").unwrap();
     assert_eq!(SkillService::get_all_installed(&db).unwrap().len(), 1);
     SkillService::toggle_app(&db, "local:image2", &AppType::Codex, false).unwrap();
-    image2::provision(&db, b"bundle").unwrap();
+    studio::bundle::IMAGE.provision(&db, b"bundle").unwrap();
     assert!(!live.exists());
     assert!(SkillService::get_installed_skill_dir("image2")
         .unwrap()
@@ -5485,8 +5485,8 @@ fn image2_adopts_manual_import_without_duplicate_codex_entry() {
     let home = TestHomeGuard::set(tmp.path());
     let _location = StorageLocationGuard::set(&home, SkillStorageLocation::CcSwitch);
     let db = Arc::new(Database::memory().unwrap());
-    let live = image2::bundle::install(tmp.path(), b"old").unwrap();
-    let src = image2::source();
+    let live = studio::bundle::install(tmp.path(), b"old").unwrap();
+    let src = studio::bundle::IMAGE.source();
     SkillService::copy_dir_recursive(&live, &src).unwrap();
     let duplicate = SkillService::get_app_skills_dir(&AppType::Codex)
         .unwrap()
@@ -5497,7 +5497,7 @@ fn image2_adopts_manual_import_without_duplicate_codex_entry() {
     row.apps.codex = true;
     row.apps.claude = true;
     db.save_skill(&row).unwrap();
-    image2::provision(&db, b"new").unwrap();
+    studio::bundle::IMAGE.provision(&db, b"new").unwrap();
     assert!(!duplicate.exists());
     assert!(live.join("SKILL.md").is_file());
     let skills = SkillService::get_all_installed(&db).unwrap();
@@ -5505,4 +5505,125 @@ fn image2_adopts_manual_import_without_duplicate_codex_entry() {
     assert_eq!(skills[0].apps, row.apps);
     assert_eq!(skills[0].name, "BlackBlade ImageGen");
     assert_eq!(SkillService::refresh_local_skill_metadata(&db).unwrap(), 0);
+}
+
+#[test]
+#[serial_test::serial]
+fn seedance_install_toggle_and_opt_out_are_independent_of_image2() {
+    let tmp = tempdir().unwrap();
+    let home = TestHomeGuard::set(tmp.path());
+    let _location = StorageLocationGuard::set(&home, SkillStorageLocation::CcSwitch);
+    let db = Arc::new(Database::memory().unwrap());
+    let video = studio::bundle::VIDEO;
+    let image = studio::bundle::IMAGE;
+    for bundle in studio::BUNDLES {
+        bundle.provision(&db, b"v1").unwrap();
+    }
+    let live = tmp.path().join(".agents/skills/seedance");
+    let png = tmp.path().join(".agents/skills/image2/scripts/image2.exe");
+    assert_eq!(db.get_all_installed_skills().unwrap().len(), 2);
+    assert_eq!(fs::read(live.join(video.executable)).unwrap(), b"v1");
+    assert!(!image.owned(&live));
+    assert_eq!(
+        db.get_installed_skill(video.id).unwrap().unwrap().name,
+        video.name
+    );
+    SkillService::toggle_app(&db, video.id, &AppType::Codex, false).unwrap();
+    video.provision(&db, b"v2").unwrap();
+    assert!(!live.exists());
+    assert_eq!(fs::read(&png).unwrap(), b"v1");
+    SkillService::toggle_app(&db, video.id, &AppType::Codex, true).unwrap();
+    assert_eq!(fs::read(live.join(video.executable)).unwrap(), b"v2");
+    SkillService::uninstall(&db, video.id).unwrap();
+    for bundle in studio::BUNDLES {
+        bundle.provision(&db, b"v3").unwrap();
+    }
+    assert!(!live.exists());
+    assert_eq!(fs::read(&png).unwrap(), b"v3");
+    assert!(db.get_installed_skill(video.id).unwrap().is_none());
+}
+
+#[test]
+#[serial_test::serial]
+fn seedance_does_not_replace_foreign_skills() {
+    let tmp = tempdir().unwrap();
+    let home = TestHomeGuard::set(tmp.path());
+    let _location = StorageLocationGuard::set(&home, SkillStorageLocation::CcSwitch);
+    let db = Database::memory().unwrap();
+    let live = tmp.path().join(".agents/skills/seedance");
+    fs::create_dir_all(&live).unwrap();
+    fs::write(live.join("SKILL.md"), "foreign").unwrap();
+    assert!(studio::bundle::VIDEO.provision(&db, b"v1").is_err());
+    assert_eq!(fs::read(live.join("SKILL.md")).unwrap(), b"foreign");
+    assert!(db.get_all_installed_skills().unwrap().is_empty());
+}
+
+#[test]
+#[serial_test::serial]
+fn seedance_adopts_previous_zip_and_removes_only_verified_codex_copy() {
+    let tmp = tempdir().unwrap();
+    let home = TestHomeGuard::set(tmp.path());
+    let _location = StorageLocationGuard::set(&home, SkillStorageLocation::CcSwitch);
+    let db = Arc::new(Database::memory().unwrap());
+    let video = studio::bundle::VIDEO;
+    let src = video.install_at(video.source(), b"zip").unwrap();
+    let duplicate = SkillService::get_app_skills_dir(&AppType::Codex)
+        .unwrap()
+        .join(video.dir);
+    SkillService::copy_dir_recursive(&src, &duplicate).unwrap();
+    let mut row = poisoned_skill(video.id, video.dir);
+    row.name = video.dir.into();
+    row.apps = SkillApps::only(&AppType::Codex);
+    db.save_skill(&row).unwrap();
+    let live = tmp.path().join(".agents/skills/seedance");
+    assert!(!live.exists());
+    video.provision(&db, b"next").unwrap();
+    assert!(!duplicate.exists());
+    assert_eq!(fs::read(live.join(video.executable)).unwrap(), b"next");
+    assert_eq!(
+        db.get_installed_skill(video.id).unwrap().unwrap().name,
+        video.name
+    );
+}
+
+#[test]
+#[serial_test::serial]
+fn seedance_zip_installs_and_upgrades_in_place() {
+    use std::io::Write;
+    let tmp = tempdir().unwrap();
+    let home = TestHomeGuard::set(tmp.path());
+    let _location = StorageLocationGuard::set(&home, SkillStorageLocation::CcSwitch);
+    let db = Arc::new(Database::memory().unwrap());
+    let video = studio::bundle::VIDEO;
+    let origin = video
+        .install_at(tmp.path().join("origin"), b"package")
+        .unwrap();
+    let zip_path = tmp.path().join("BlackBlade-Seedance-Windows-x64.zip");
+    {
+        let mut zip = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
+        for f in [
+            "SKILL.md",
+            "agents/openai.yaml",
+            video.executable,
+            ".cc-switch",
+        ] {
+            zip.start_file(
+                format!("seedance/{f}"),
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+            zip.write_all(&fs::read(origin.join(f)).unwrap()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+    let result = SkillService::install_from_zip(&db, &zip_path, &AppType::Codex).unwrap();
+    assert_eq!(result.installed.len(), 1);
+    assert_eq!(result.installed[0].id, video.id);
+    let live = tmp
+        .path()
+        .join(".agents/skills/seedance/scripts/blackblade.exe");
+    assert_eq!(fs::read(&live).unwrap(), b"package");
+    video.provision(&db, b"bundled").unwrap();
+    assert_eq!(fs::read(&live).unwrap(), b"bundled");
+    assert_eq!(db.get_all_installed_skills().unwrap().len(), 1);
 }

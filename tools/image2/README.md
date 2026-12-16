@@ -1,8 +1,18 @@
-# BlackBlade ImageGen（Windows）
+# BlackBlade ImageGen 和 BlackBlade VideoGen（Windows）
 
 在 Codex 中输入 `$image2 画一张海边灯塔的水彩插画`。也可以给出本地图片并说明哪些细节要修改。Codex 可按描述自动选择技能，遇到多个生图技能时显式使用 `$image2`。
 
-## 安装与验证
+## BlackBlade VideoGen（Seedance 2.0）
+
+同事可以在 CC Switch 选择 Codex，进入 Skills，通过「从 ZIP 安装」导入工作室提供的技能压缩包。v4.0.56 起，Windows 版在同步工作室供应商后自动注册 BlackBlade VideoGen。检查 Codex 开关，再打开新会话。图片和视频技能可独立启停。
+
+- `$seedance 生成 5 秒 720p 横屏视频，晨雾在山谷中散开，镜头缓慢前移。`
+- `$seedance 以我选中的这张图片为首帧，镜头向前推进，生成 4 秒视频。`
+- `$seedance 继续查询任务 task_… 并保存视频。`
+
+生成会占用个人 API Console 额度。输出为无声 MP4，默认保存在当前工作区的 `output/seedance/`。首帧生成会上传指定图片。已收到任务编号时可在中断后续查，不要重复提交。工作室上游密钥不分发给客户端。
+
+## ImageGen 安装与验证
 
 从 CC Switch 仓库根目录运行以下 PowerShell 命令。
 
@@ -31,7 +41,7 @@ CLI 只读查询当前用户 CC Switch 数据库中的 BlackBlade 团队 Codex �
 
 ## CC Switch 分发
 
-Windows 发布任务按目标架构构建 CLI，用 `CC_SWITCH_IMAGE2_EXE` 将可执行文件的绝对路径交给 Tauri 构建。CC Switch 启动及团队配置应用后，会为已启用的 `blackblade-chatgpt` 团队供应商安装或更新技能。未设置构建变量时不捆绑工具。团队供应商移除后，已安装的 CLI 会拒绝使用旧凭据。
+Windows 发布任务按目标架构构建共用 CLI，用 `CC_SWITCH_IMAGE2_EXE` 将可执行文件的绝对路径交给 Tauri 构建。CC Switch 启动及团队配置应用后，会为已启用的 `blackblade-chatgpt` 团队供应商安装或更新 ImageGen 和 VideoGen 两项技能。未设置构建变量时不捆绑工具。团队供应商移除后，已安装的 CLI 会拒绝使用旧凭据。
 
 本地验证带 CLI 的应用构建可在编译 CLI 后执行以下命令。
 

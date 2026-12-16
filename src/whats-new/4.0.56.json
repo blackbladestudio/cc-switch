@@ -1,0 +1,20 @@
+{
+  "version": "4.0.56",
+  "studioRelease": true,
+  "items": [
+    {
+      "type": "new",
+      "zh": "Windows 版新增工作室内置技能 BlackBlade VideoGen",
+      "zh-TW": "Windows 版新增工作室內建技能 BlackBlade VideoGen",
+      "en": "BlackBlade VideoGen is now a built-in studio skill on Windows",
+      "ja": "Windows 版にスタジオ標準の BlackBlade VideoGen を追加"
+    },
+    {
+      "type": "new",
+      "zh": "用 $seedance 从文字或首帧生成无声视频，中断后可凭任务编号续查",
+      "zh-TW": "用 $seedance 從文字或首幀產生無聲影片，中斷後可用任務編號續查",
+      "en": "Use $seedance to create silent videos from text or a first frame and resume by task ID",
+      "ja": "$seedance で文章や最初の画像から無音動画を作成し、タスク ID で再開できます"
+    }
+  ]
+}

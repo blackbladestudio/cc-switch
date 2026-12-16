@@ -90,12 +90,13 @@ impl SkillService {
         // 未经任何校验就直接 join——可穿越出 SSOT 目录写任意位置。必须先校验。
         let directory = Self::require_valid_directory(&metadata.skill.directory)?;
 
-        let restore_path =
-            if image2::is_bundle(&metadata.skill) && image2::bundle::owned(&backup_skill_dir) {
-                image2::source()
-            } else {
-                Self::get_ssot_dir()?.join(&directory)
-            };
+        let restore_path = if let Some(bundle) =
+            studio::registered(&metadata.skill).filter(|b| b.owned(&backup_skill_dir))
+        {
+            bundle.source()
+        } else {
+            Self::get_ssot_dir()?.join(&directory)
+        };
         if restore_path.exists() || Self::is_symlink(&restore_path) {
             return Err(anyhow!(
                 "Restore target already exists: {}",

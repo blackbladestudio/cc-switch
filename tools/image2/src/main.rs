@@ -1,7 +1,9 @@
 mod account;
+#[allow(dead_code)]
 mod install;
 #[cfg(test)]
 mod tests;
+mod video;
 
 use anyhow::{bail, ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -32,6 +34,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// 使用工作室 Seedance 视频任务
+    #[command(subcommand)]
+    Video(video::Command),
     /// 检查当前团队令牌能否看到 Image2，不会生成图片
     Status,
     /// 从文字生成一张 PNG
@@ -123,7 +128,7 @@ fn request(req: RequestBuilder, token: &str) -> Result<(Value, String)> {
     let response = req
         .bearer_auth(token)
         .send()
-        .context("网关请求失败，若已提交生图，先确认执行结果再重试")?;
+        .context("网关请求失败，若已提交任务，先确认执行结果再重试")?;
     let id = response
         .headers()
         .get("x-oneapi-request-id")
@@ -257,6 +262,20 @@ fn save(data: &Value, mut temp: NamedTempFile, output: Option<&Path>) -> Result<
     Ok(json!({"path":std::path::absolute(path)?,"width":w,"height":h}))
 }
 
+fn check_model(client: &Client, token: &str, model: &str) -> Result<Value> {
+    let req = client
+        .get(format!("{}/models", account::API))
+        .timeout(Duration::from_secs(15));
+    let (data, id) = request(req, token)?;
+    ensure!(
+        data["data"]
+            .as_array()
+            .is_some_and(|a| a.iter().any(|m| m["id"] == model)),
+        "当前团队令牌不可见 {model} · {id}"
+    );
+    Ok(json!({"model":model,"available":true,"gateway":account::API,"request_id":id}))
+}
+
 fn run() -> Result<Value> {
     let action = Cli::parse().action;
     let home = dirs::home_dir()
@@ -271,21 +290,8 @@ fn run() -> Result<Value> {
     let token = account::token(&home)?;
     let client = client()?;
     let (args, input) = match &action {
-        Action::Status => {
-            let req = client
-                .get(format!("{}/models", account::API))
-                .timeout(Duration::from_secs(15));
-            let (data, id) = request(req, &token)?;
-            ensure!(
-                data["data"]
-                    .as_array()
-                    .is_some_and(|a| a.iter().any(|m| m["id"] == MODEL)),
-                "当前团队令牌不可见 {MODEL} · {id}"
-            );
-            return Ok(
-                json!({"model":MODEL,"available":true,"gateway":account::API,"request_id":id}),
-            );
-        }
+        Action::Video(command) => return video::run(command, &client, &token),
+        Action::Status => return check_model(&client, &token, MODEL),
         Action::Generate(args) => (args, None),
         Action::Edit { input, drawing } => (drawing, Some(input.as_path())),
         Action::Install => unreachable!(),
@@ -307,7 +313,7 @@ fn main() {
     match run() {
         Ok(value) => println!("{value}"),
         Err(err) => {
-            eprintln!("image2: {err:#}");
+            eprintln!("BlackBlade: {err:#}");
             std::process::exit(1);
         }
     }

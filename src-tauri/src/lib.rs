@@ -1415,7 +1415,7 @@ pub fn run() {
                 app_state.db.clone(),
                 app.handle().clone(),
             );
-            crate::services::team_provider::sync_image2(&app_state.db);
+            crate::services::team_provider::sync_studio_skills(&app_state.db);
             crate::services::team_provider::auto_sync::start_worker(app.handle().clone());
             // 将同一个实例注入到全局状态，避免重复创建导致的不一致
             app.manage(app_state);

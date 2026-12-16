@@ -239,32 +239,38 @@ describe("UnifiedSkillsPanel", () => {
     expect(m.reposMounted).not.toHaveBeenCalled();
   });
 
-  it("shows the studio bundle and lets a Claude-only view enable it", async () => {
-    m.visibleApps = ["claude"];
-    m.installed = [
-      makeSkill({
-        id: "local:image2",
-        name: "BlackBlade ImageGen",
-        directory: "image2",
-        repoOwner: undefined,
-        repoName: undefined,
-        apps: { codex: true },
-      }),
-    ];
-    renderPanel();
-    expect(screen.getByText("BlackBlade ImageGen")).toBeInTheDocument();
-    expect(screen.getByText("skillsPage.source.studio")).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: /appMatrix.cell/ }),
-    );
-    await waitFor(() =>
-      expect(m.toggle).toHaveBeenCalledWith({
-        id: "local:image2",
-        app: "claude",
-        enabled: true,
-      }),
-    );
-  });
+  it.each([
+    ["image2", "BlackBlade ImageGen"],
+    ["seedance", "BlackBlade VideoGen"],
+  ])(
+    "shows the studio %s bundle and lets a Claude-only view enable it",
+    async (directory, name) => {
+      m.visibleApps = ["claude"];
+      m.installed = [
+        makeSkill({
+          id: `local:${directory}`,
+          name,
+          directory,
+          repoOwner: undefined,
+          repoName: undefined,
+          apps: { codex: true },
+        }),
+      ];
+      renderPanel();
+      expect(screen.getByText(name)).toBeInTheDocument();
+      expect(screen.getByText("skillsPage.source.studio")).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole("button", { name: /appMatrix.cell/ }),
+      );
+      await waitFor(() =>
+        expect(m.toggle).toHaveBeenCalledWith({
+          id: `local:${directory}`,
+          app: "claude",
+          enabled: true,
+        }),
+      );
+    },
+  );
 
   it("always shows the Pi column and toggles it like the other apps", async () => {
     m.installed = [makeSkill({ apps: { claude: true, pi: true } })];

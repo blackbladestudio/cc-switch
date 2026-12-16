@@ -505,11 +505,12 @@ jobs:
           body: |
             ## CC Switch ${{ github.ref_name }} · BlackBlade 定制版
 
-            修复了 **BlackBlade ImageGen** 已安装却不显示在 CC Switch 技能列表中的问题。
+            新增工作室内置技能 **BlackBlade VideoGen**，通过 API Console 使用 Seedance 2.0。
 
-            - 更新并启动 CC Switch 后，已同步 BlackBlade 团队 Codex 供应商的用户可在「Skills → 已安装」看到标为「工作室内置」的 BlackBlade ImageGen，无需手动导入。
-            - 保留 v4.0.54 的 `$image2` 入口。可按应用启用或禁用，重新启动及团队同步时保留选择。其他来源的同名技能不会被覆盖。
-            - 新建对话后可用 `$image2` 生成或编辑图片，使用个人工作室额度。编辑时会将指定图片上传到 API Console。
+            - 更新后同步 BlackBlade 团队 Codex 供应商，在「Skills → 已安装」中确认 BlackBlade VideoGen 已启用。
+            - 新建对话，输入 `$seedance 生成一段 5 秒的海边日落视频，镜头缓慢推进`。默认输出 720p、16:9 的无声 MP4，保存在工作区的 `output/seedance/`。
+            - 可以指定本地首帧图片，图片会上传至工作室网关。生成使用个人额度。任务中断后凭任务编号续查，避免重复提交。
+            - VideoGen 和 ImageGen 可独立开关。保留已有的 `$image2` 和 `$seedance` 调用方式。
 
             **Windows x64** 可下载 MSI 安装包或 Portable ZIP。
           files: release-assets/*

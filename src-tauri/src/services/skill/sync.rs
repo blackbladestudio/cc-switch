@@ -333,8 +333,8 @@ impl SkillService {
         let directory = Self::require_valid_directory(directory)?;
 
         let source = Self::get_installed_skill_dir(&directory)?;
-        if image2::managed(&directory) {
-            return image2::deploy(&source, app);
+        if let Some(bundle) = studio::managed(&directory) {
+            return bundle.deploy(&source, app);
         }
         let ssot_dir = Self::get_ssot_dir()?;
 
@@ -533,8 +533,8 @@ impl SkillService {
         // 这里执行的是删除操作，join 前必须校验，防止任意目录删除。
         let directory = Self::require_valid_directory(directory)?;
 
-        if image2::managed(&directory) {
-            return image2::remove_deployment(app, preserved_paths);
+        if let Some(bundle) = studio::managed(&directory) {
+            return bundle.remove_deployment(app, preserved_paths);
         }
         let ssot_dir = Self::get_ssot_dir()?;
         let app_dir = Self::get_distinct_app_skills_dir(&ssot_dir, app)?;
@@ -656,7 +656,7 @@ impl SkillService {
                 }
 
                 if let Some(skill) = indexed_skills.get(&dir_name.to_lowercase()) {
-                    if !skill.apps.is_enabled_for(app) && !image2::is_bundle(skill) {
+                    if !skill.apps.is_enabled_for(app) && studio::registered(skill).is_none() {
                         Self::remove_path(&path)?;
                     }
                     continue;

@@ -26,9 +26,9 @@ use crate::services::skill_repo_tokens::{RepoTokenList, RepoTokenStore};
 mod backup;
 mod discovery;
 mod download;
-pub(crate) mod image2;
 mod repo;
 mod skills_sh;
+pub(crate) mod studio;
 mod sync;
 mod update;
 mod zip_install;
@@ -778,8 +778,8 @@ impl SkillService {
         let directory = Self::require_valid_directory(directory)?;
         // The bundled copy stays outside the auto-discovered .agents directory,
         // even when that directory is the storage location for ordinary skills.
-        if image2::managed(&directory) {
-            return Ok(image2::source());
+        if let Some(bundle) = studio::managed(&directory) {
+            return Ok(bundle.source());
         }
         Ok(Self::get_ssot_dir()?.join(directory))
     }
@@ -1355,8 +1355,8 @@ impl SkillService {
             };
 
         // Keep an explicit uninstall across team syncs. A restored row takes priority.
-        if image2::is_bundle(&skill) {
-            db.set_setting(image2::OPT_OUT, "true")?;
+        if let Some(bundle) = studio::registered(&skill) {
+            db.set_setting(bundle.opt_out, "true")?;
         }
         // 从数据库删除
         db.delete_skill(id)?;
@@ -1419,7 +1419,7 @@ impl SkillService {
         };
 
         for skill in skills.values() {
-            if image2::is_bundle(skill) {
+            if studio::registered(skill).is_some() {
                 continue;
             }
             // 下面是 rename 与 remove_dir_all，脏 directory 可把任意目录搬走或删掉。

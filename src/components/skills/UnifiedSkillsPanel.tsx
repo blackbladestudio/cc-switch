@@ -338,7 +338,10 @@ const UnifiedSkillsPanel: React.FC<UnifiedSkillsPanelProps> = ({
 
   // ─── 来源 / 筛选 ────────────────────────────────────────────────────
   const sourceKey = (skill: InstalledSkill) => {
-    if (skill.id === "local:image2" && skill.name === "BlackBlade ImageGen") {
+    if (
+      (skill.id === "local:image2" && skill.name === "BlackBlade ImageGen") ||
+      (skill.id === "local:seedance" && skill.name === "BlackBlade VideoGen")
+    ) {
       return "studio";
     }
     return skill.repoOwner && skill.repoName

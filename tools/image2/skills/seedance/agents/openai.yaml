@@ -1,0 +1,4 @@
+interface:
+  display_name: "BlackBlade VideoGen"
+  short_description: "用工作室 Seedance 生成无声短片，查询任务并保存 MP4"
+  default_prompt: "用 $seedance 生成一段 5 秒的日落海岸视频，镜头沿海面缓慢推进。"
