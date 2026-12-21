@@ -6,7 +6,7 @@ use super::*;
 pub(super) mod bundle;
 
 use bundle::Bundle;
-pub(crate) const BUNDLES: [Bundle; 2] = [bundle::IMAGE, bundle::VIDEO];
+pub(crate) const BUNDLES: [Bundle; 3] = [bundle::IMAGE, bundle::VIDEO, bundle::MODELGEN];
 
 pub(super) fn managed(directory: &str) -> Option<Bundle> {
     BUNDLES

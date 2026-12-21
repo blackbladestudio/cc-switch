@@ -242,6 +242,7 @@ describe("UnifiedSkillsPanel", () => {
   it.each([
     ["image2", "BlackBlade ImageGen"],
     ["seedance", "BlackBlade VideoGen"],
+    ["modelgen", "BlackBlade ModelGen"],
   ])(
     "shows the studio %s bundle and lets a Claude-only view enable it",
     async (directory, name) => {

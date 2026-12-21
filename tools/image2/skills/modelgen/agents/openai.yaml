@@ -1,0 +1,4 @@
+interface:
+  display_name: "BlackBlade ModelGen"
+  short_description: "通过工作室 Tripo 从文字、单图或多视图生成并下载 3D 模型"
+  default_prompt: "用 $modelgen 生成一个圆肚陶罐的无贴图 3D 模型。"

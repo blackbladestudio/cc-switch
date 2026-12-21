@@ -4,6 +4,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 pub const API: &str = "https://apiconsole.blackblade.com/v1";
+pub const TRIPO_API: &str = "https://apiconsole.blackblade.com/v3";
 
 fn database(home: &Path) -> PathBuf {
     if let Some(store) = dirs::data_dir().map(|d| d.join("com.ccswitch.desktop/app_paths.json")) {

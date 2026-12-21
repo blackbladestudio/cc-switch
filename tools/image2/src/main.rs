@@ -1,6 +1,7 @@
 mod account;
 #[allow(dead_code)]
 mod install;
+mod modelgen;
 #[cfg(test)]
 mod tests;
 mod video;
@@ -26,7 +27,10 @@ const MODEL: &str = "gpt-image-2";
 const MIB: u64 = 1024 * 1024;
 
 #[derive(Parser)]
-#[command(version, about = "BlackBlade ImageGen · CC Switch / API Console")]
+#[command(
+    version,
+    about = "BlackBlade ImageGen / VideoGen / ModelGen · CC Switch"
+)]
 struct Cli {
     #[command(subcommand)]
     action: Action,
@@ -34,6 +38,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// 使用工作室 Tripo 3D 模型任务
+    #[command(subcommand)]
+    Model(modelgen::Command),
     /// 使用工作室 Seedance 视频任务
     #[command(subcommand)]
     Video(video::Command),
@@ -262,11 +269,15 @@ fn save(data: &Value, mut temp: NamedTempFile, output: Option<&Path>) -> Result<
     Ok(json!({"path":std::path::absolute(path)?,"width":w,"height":h}))
 }
 
-fn check_model(client: &Client, token: &str, model: &str) -> Result<Value> {
+fn model_catalog(client: &Client, token: &str) -> Result<(Value, String)> {
     let req = client
         .get(format!("{}/models", account::API))
         .timeout(Duration::from_secs(15));
-    let (data, id) = request(req, token)?;
+    request(req, token)
+}
+
+fn check_model(client: &Client, token: &str, model: &str) -> Result<Value> {
+    let (data, id) = model_catalog(client, token)?;
     ensure!(
         data["data"]
             .as_array()
@@ -282,14 +293,22 @@ fn run() -> Result<Value> {
         .or_else(|| std::env::var_os("USERPROFILE").map(PathBuf::from))
         .filter(|path| path.is_absolute())
         .context("找不到用户目录")?;
-    if matches!(action, Action::Install) {
+    if matches!(
+        action,
+        Action::Install | Action::Model(modelgen::Command::Install)
+    ) {
         let exe = fs::read(std::env::current_exe()?)?;
-        let path = install::install(&home, &exe)?;
+        let path = if matches!(action, Action::Install) {
+            install::install(&home, &exe)?
+        } else {
+            install::MODELGEN.install_at(home.join(".agents/skills/modelgen"), &exe)?
+        };
         return Ok(json!({"skill":path}));
     }
     let token = account::token(&home)?;
     let client = client()?;
     let (args, input) = match &action {
+        Action::Model(command) => return modelgen::run(command, &client, &token),
         Action::Video(command) => return video::run(command, &client, &token),
         Action::Status => return check_model(&client, &token, MODEL),
         Action::Generate(args) => (args, None),

@@ -340,7 +340,8 @@ const UnifiedSkillsPanel: React.FC<UnifiedSkillsPanelProps> = ({
   const sourceKey = (skill: InstalledSkill) => {
     if (
       (skill.id === "local:image2" && skill.name === "BlackBlade ImageGen") ||
-      (skill.id === "local:seedance" && skill.name === "BlackBlade VideoGen")
+      (skill.id === "local:seedance" && skill.name === "BlackBlade VideoGen") ||
+      (skill.id === "local:modelgen" && skill.name === "BlackBlade ModelGen")
     ) {
       return "studio";
     }

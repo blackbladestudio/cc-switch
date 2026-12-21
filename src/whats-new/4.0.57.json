@@ -1,0 +1,20 @@
+{
+  "version": "4.0.57",
+  "studioRelease": true,
+  "items": [
+    {
+      "type": "new",
+      "zh": "Windows 版新增工作室内置技能 BlackBlade ModelGen",
+      "zh-TW": "Windows 版新增工作室內建技能 BlackBlade ModelGen",
+      "en": "BlackBlade ModelGen is now a built-in studio skill on Windows",
+      "ja": "Windows 版にスタジオ標準の BlackBlade ModelGen を追加"
+    },
+    {
+      "type": "new",
+      "zh": "用 $modelgen 从文字、单图或多视图生成 3D 模型，支持按任务编号续查",
+      "zh-TW": "用 $modelgen 從文字、單圖或多視圖產生 3D 模型，可用任務編號續查",
+      "en": "Use $modelgen to create 3D models from text, one image or multiple views and resume by task ID",
+      "ja": "$modelgen で文章や1枚・複数視点の画像から3Dモデルを生成し、タスクIDで再開できます"
+    }
+  ]
+}

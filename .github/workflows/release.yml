@@ -505,12 +505,12 @@ jobs:
           body: |
             ## CC Switch ${{ github.ref_name }} · BlackBlade 定制版
 
-            新增工作室内置技能 **BlackBlade VideoGen**，通过 API Console 使用 Seedance 2.0。
+            Windows 版新增工作室内置技能 **BlackBlade ModelGen**，可通过 API Console 使用 Tripo 生成 3D 模型。
 
-            - 更新后同步 BlackBlade 团队 Codex 供应商，在「Skills → 已安装」中确认 BlackBlade VideoGen 已启用。
-            - 新建对话，输入 `$seedance 生成一段 5 秒的海边日落视频，镜头缓慢推进`。默认输出 720p、16:9 的无声 MP4，保存在工作区的 `output/seedance/`。
-            - 可以指定本地首帧图片，图片会上传至工作室网关。生成使用个人额度。任务中断后凭任务编号续查，避免重复提交。
-            - VideoGen 和 ImageGen 可独立开关。保留已有的 `$image2` 和 `$seedance` 调用方式。
+            - 更新后同步 BlackBlade 团队 Codex 供应商，在「Skills → 已安装」中确认 BlackBlade ModelGen 已启用。它与 ImageGen、VideoGen 可独立开关。
+            - 打开新会话，输入 `$modelgen 检查我的模型权限，不生成` 即可检查可用模型，不消耗生成额度。
+            - 输入 `$modelgen 生成一个无贴图的陶罐模型`，或指定单张参考图、多个视角和面数上限。支持 H3.1、H3.5 预览版、P1 和 P2。
+            - 生成使用个人额度，所选参考图会经网关上传到 Tripo。文件默认保存在工作区 `output/modelgen/`。任务中断后可凭编号续查，避免重复提交。
 
             **Windows x64** 可下载 MSI 安装包或 Portable ZIP。
           files: release-assets/*

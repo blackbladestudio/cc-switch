@@ -5509,7 +5509,7 @@ fn image2_adopts_manual_import_without_duplicate_codex_entry() {
 
 #[test]
 #[serial_test::serial]
-fn seedance_install_toggle_and_opt_out_are_independent_of_image2() {
+fn studio_bundles_install_toggle_and_opt_out_independently() {
     let tmp = tempdir().unwrap();
     let home = TestHomeGuard::set(tmp.path());
     let _location = StorageLocationGuard::set(&home, SkillStorageLocation::CcSwitch);
@@ -5521,7 +5521,17 @@ fn seedance_install_toggle_and_opt_out_are_independent_of_image2() {
     }
     let live = tmp.path().join(".agents/skills/seedance");
     let png = tmp.path().join(".agents/skills/image2/scripts/image2.exe");
-    assert_eq!(db.get_all_installed_skills().unwrap().len(), 2);
+    let model = studio::bundle::MODELGEN;
+    let model_dir = tmp.path().join(".agents/skills/modelgen");
+    assert_eq!(db.get_all_installed_skills().unwrap().len(), 3);
+    assert_eq!(fs::read(model_dir.join(model.executable)).unwrap(), b"v1");
+    assert_eq!(
+        db.get_installed_skill(model.id).unwrap().unwrap().name,
+        model.name
+    );
+    SkillService::toggle_app(&db, model.id, &AppType::Codex, false).unwrap();
+    model.provision(&db, b"v2").unwrap();
+    assert!(!model_dir.exists());
     assert_eq!(fs::read(live.join(video.executable)).unwrap(), b"v1");
     assert!(!image.owned(&live));
     assert_eq!(
@@ -5541,6 +5551,13 @@ fn seedance_install_toggle_and_opt_out_are_independent_of_image2() {
     assert!(!live.exists());
     assert_eq!(fs::read(&png).unwrap(), b"v3");
     assert!(db.get_installed_skill(video.id).unwrap().is_none());
+    assert!(!model_dir.exists());
+    SkillService::toggle_app(&db, model.id, &AppType::Codex, true).unwrap();
+    assert_eq!(fs::read(model_dir.join(model.executable)).unwrap(), b"v3");
+    SkillService::uninstall(&db, model.id).unwrap();
+    model.provision(&db, b"v4").unwrap();
+    assert!(!model_dir.exists());
+    assert_eq!(fs::read(&png).unwrap(), b"v3");
 }
 
 #[test]
@@ -5588,42 +5605,45 @@ fn seedance_adopts_previous_zip_and_removes_only_verified_codex_copy() {
 
 #[test]
 #[serial_test::serial]
-fn seedance_zip_installs_and_upgrades_in_place() {
+fn studio_zips_install_and_upgrade_in_place() {
     use std::io::Write;
     let tmp = tempdir().unwrap();
     let home = TestHomeGuard::set(tmp.path());
     let _location = StorageLocationGuard::set(&home, SkillStorageLocation::CcSwitch);
     let db = Arc::new(Database::memory().unwrap());
-    let video = studio::bundle::VIDEO;
-    let origin = video
-        .install_at(tmp.path().join("origin"), b"package")
-        .unwrap();
-    let zip_path = tmp.path().join("BlackBlade-Seedance-Windows-x64.zip");
-    {
-        let mut zip = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
-        for f in [
-            "SKILL.md",
-            "agents/openai.yaml",
-            video.executable,
-            ".cc-switch",
-        ] {
-            zip.start_file(
-                format!("seedance/{f}"),
-                zip::write::SimpleFileOptions::default(),
-            )
+    for bundle in [studio::bundle::VIDEO, studio::bundle::MODELGEN] {
+        let origin = bundle
+            .install_at(tmp.path().join("origin").join(bundle.dir), b"package")
             .unwrap();
-            zip.write_all(&fs::read(origin.join(f)).unwrap()).unwrap();
+        let zip_path = tmp.path().join(format!("{}-Windows-x64.zip", bundle.name));
+        {
+            let mut zip = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
+            for f in [
+                "SKILL.md",
+                "agents/openai.yaml",
+                bundle.executable,
+                ".cc-switch",
+            ] {
+                zip.start_file(
+                    format!("{}/{f}", bundle.dir),
+                    zip::write::SimpleFileOptions::default(),
+                )
+                .unwrap();
+                zip.write_all(&fs::read(origin.join(f)).unwrap()).unwrap();
+            }
+            zip.finish().unwrap();
         }
-        zip.finish().unwrap();
+        let result = SkillService::install_from_zip(&db, &zip_path, &AppType::Codex).unwrap();
+        assert_eq!(result.installed.len(), 1);
+        assert_eq!(result.installed[0].id, bundle.id);
+        let live = tmp
+            .path()
+            .join(".agents/skills")
+            .join(bundle.dir)
+            .join(bundle.executable);
+        assert_eq!(fs::read(&live).unwrap(), b"package");
+        bundle.provision(&db, b"bundled").unwrap();
+        assert_eq!(fs::read(&live).unwrap(), b"bundled");
     }
-    let result = SkillService::install_from_zip(&db, &zip_path, &AppType::Codex).unwrap();
-    assert_eq!(result.installed.len(), 1);
-    assert_eq!(result.installed[0].id, video.id);
-    let live = tmp
-        .path()
-        .join(".agents/skills/seedance/scripts/blackblade.exe");
-    assert_eq!(fs::read(&live).unwrap(), b"package");
-    video.provision(&db, b"bundled").unwrap();
-    assert_eq!(fs::read(&live).unwrap(), b"bundled");
-    assert_eq!(db.get_all_installed_skills().unwrap().len(), 1);
+    assert_eq!(db.get_all_installed_skills().unwrap().len(), 2);
 }

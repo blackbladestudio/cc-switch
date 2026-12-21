@@ -36,6 +36,16 @@ pub const VIDEO: Bundle = Bundle {
     skill: include_bytes!("../skills/seedance/SKILL.md"),
     meta: include_bytes!("../skills/seedance/agents/openai.yaml"),
 };
+pub const MODELGEN: Bundle = Bundle {
+    dir: "modelgen",
+    id: "local:modelgen",
+    name: "BlackBlade ModelGen",
+    opt_out: "blackblade_modelgen_uninstalled",
+    executable: "scripts/blackblade.exe",
+    owner: b"blackblade/cc-switch/modelgen\n",
+    skill: include_bytes!("../skills/modelgen/SKILL.md"),
+    meta: include_bytes!("../skills/modelgen/agents/openai.yaml"),
+};
 
 /// Only manage this bundle, never overwrite a third-party skill with the same name.
 #[allow(dead_code)]
